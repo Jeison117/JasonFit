@@ -1,4 +1,4 @@
-import { CalendarCheck2, Clock, Dumbbell, Moon, Play } from 'lucide-react';
+import { CalendarCheck2, Clock, ExternalLink, Moon, Play } from 'lucide-react';
 import { Button } from '../../components/ui';
 import { getDayOfWeekIndex, toLocalDateString } from '../../hooks/useTraining';
 import type { Routine, WeeklyPlan, WorkoutLog } from '../../types/database';
@@ -35,7 +35,7 @@ export function TodayWorkoutCard({
       className="rounded-card bg-surface border border-hairline p-4 space-y-3"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-medium text-stone">
             <span>{todayLabel}</span>
             {hasLoggedToday && (
@@ -64,16 +64,22 @@ export function TodayWorkoutCard({
           )}
 
           {plannedRoutine ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone">
-              {plannedRoutine.category && <span>{plannedRoutine.category}</span>}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone">
               <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                 <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
                 {plannedRoutine.estimated_minutes} min
               </span>
-              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                <Dumbbell className="w-3.5 h-3.5" strokeWidth={1.75} />
-                {plannedRoutine.exercises.length} ejercicios
-              </span>
+              {plannedRoutine.video_url && (
+                <a
+                  href={plannedRoutine.video_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-terracotta hover:underline font-medium"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  Abrir entrenamiento en YouTube
+                </a>
+              )}
             </div>
           ) : todayPlan?.is_rest_day ? (
             <p className="mt-1 text-xs text-stone">

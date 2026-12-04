@@ -29,7 +29,8 @@ export interface RoutineInput {
   description?: string | null;
   category?: string | null;
   estimated_minutes: number;
-  exercises: ExerciseItem[];
+  video_url?: string | null;
+  exercises?: ExerciseItem[];
 }
 
 export interface LogWorkoutInput {
@@ -216,7 +217,8 @@ export function useTraining(weeklyWorkoutGoal = 4) {
       description: input.description?.trim() || null,
       category: input.category?.trim() || null,
       estimated_minutes: Math.max(1, Math.round(input.estimated_minutes || 45)),
-      exercises: input.exercises,
+      video_url: input.video_url?.trim() || null,
+      exercises: input.exercises ?? [],
     };
 
     const { data, error: insertError } = await insforge.database
@@ -242,6 +244,8 @@ export function useTraining(weeklyWorkoutGoal = 4) {
       if (input.category !== undefined) payload.category = input.category?.trim() || null;
       if (input.estimated_minutes !== undefined)
         payload.estimated_minutes = Math.max(1, Math.round(input.estimated_minutes));
+      if (input.video_url !== undefined)
+        payload.video_url = input.video_url?.trim() || null;
       if (input.exercises !== undefined) payload.exercises = input.exercises;
 
       const { data, error: updateError } = await insforge.database

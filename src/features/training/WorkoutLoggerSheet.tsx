@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Button, Input, Sheet } from '../../components/ui';
 import { toLocalDateString, type LogWorkoutInput } from '../../hooks/useTraining';
 import type { CompletedExerciseItem, Routine } from '../../types/database';
@@ -35,7 +35,6 @@ export function WorkoutLoggerSheet({
   const [logDate, setLogDate] = useState(toLocalDateString());
   const [durationMinutes, setDurationMinutes] = useState('45');
   const [exercises, setExercises] = useState<CompletedExerciseItem[]>([]);
-  const [quickExerciseName, setQuickExerciseName] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +43,6 @@ export function WorkoutLoggerSheet({
     if (!open) return;
     setLogDate(toLocalDateString());
     setNotes('');
-    setQuickExerciseName('');
     setError(null);
 
     if (initialRoutine) {
@@ -82,16 +80,6 @@ export function WorkoutLoggerSheet({
         idx === index ? { ...ex, completed: !ex.completed } : ex
       )
     );
-  };
-
-  const addQuickExercise = () => {
-    const trimmed = quickExerciseName.trim();
-    if (!trimmed) return;
-    setExercises((prev) => [
-      ...prev,
-      { name: trimmed, sets: 3, reps: '10', weight: null, completed: true },
-    ]);
-    setQuickExerciseName('');
   };
 
   const handleSubmit = async () => {
@@ -198,18 +186,16 @@ export function WorkoutLoggerSheet({
           />
         </div>
 
-        {/* Exercise checkoff */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-ink">Ejercicios</p>
-            {exercises.length > 0 && (
+        {/* Exercise checkoff (optional when routine has exercises) */}
+        {exercises.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-ink">Ejercicios</p>
               <span className="text-xs text-stone font-mono tabular-nums">
                 {exercises.filter((e) => e.completed).length}/{exercises.length}
               </span>
-            )}
-          </div>
+            </div>
 
-          {exercises.length > 0 && (
             <div className="rounded-xl border border-hairline divide-y divide-hairline overflow-hidden">
               {exercises.map((ex, idx) => (
                 <button
@@ -246,33 +232,8 @@ export function WorkoutLoggerSheet({
                 </button>
               ))}
             </div>
-          )}
-
-          {/* Quick add exercise */}
-          <div className="flex items-center gap-2 pt-1">
-            <div className="flex-1">
-              <Input
-                placeholder="Añadir ejercicio rápido..."
-                value={quickExerciseName}
-                onChange={(e) => setQuickExerciseName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addQuickExercise();
-                  }
-                }}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              size="md"
-              leftIcon={<Plus className="w-4 h-4" strokeWidth={1.75} />}
-              onClick={addQuickExercise}
-            >
-              Añadir
-            </Button>
           </div>
-        </div>
+        )}
 
         <Input
           label="Notas (opcional)"

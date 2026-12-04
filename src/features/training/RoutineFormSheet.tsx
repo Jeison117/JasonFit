@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
 import { Button, Input, Sheet } from '../../components/ui';
 import type { RoutineInput } from '../../hooks/useTraining';
-import type { ExerciseItem, Routine } from '../../types/database';
-import { ROUTINE_CATEGORIES } from './constants';
+import type { Routine } from '../../types/database';
 
 export interface RoutineFormSheetProps {
   open: boolean;
@@ -12,15 +10,13 @@ export interface RoutineFormSheetProps {
   onSave: (input: RoutineInput, editingId?: string) => Promise<void>;
 }
 
-function createEmptyExercise(): ExerciseItem {
-  return {
-    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-    name: '',
-    sets: 3,
-    reps: '10',
-    weight: null,
-    rest_seconds: 60,
-  };
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export function RoutineFormSheet({
@@ -30,10 +26,8 @@ export function RoutineFormSheet({
   onSave,
 }: RoutineFormSheetProps) {
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<string>('Fuerza');
-  const [estimatedMinutes, setEstimatedMinutes] = useState('45');
-  const [description, setDescription] = useState('');
-  const [exercises, setExercises] = useState<ExerciseItem[]>([createEmptyExercise()]);
+  const [estimatedMinutes, setEstimatedMinutes] = useState('30');
+  const [videoUrl, setVideoUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,66 +35,36 @@ export function RoutineFormSheet({
     if (!open) return;
     if (initialRoutine) {
       setName(initialRoutine.name);
-      setCategory(initialRoutine.category || 'Fuerza');
-      setEstimatedMinutes(String(initialRoutine.estimated_minutes || 45));
-      setDescription(initialRoutine.description || '');
-      setExercises(
-        initialRoutine.exercises.length > 0
-          ? initialRoutine.exercises.map((ex, idx) => ({
-              ...ex,
-              id: ex.id || `ex-${idx}-${Date.now()}`,
-            }))
-          : [createEmptyExercise()]
-      );
+      setEstimatedMinutes(String(initialRoutine.estimated_minutes || 30));
+      setVideoUrl(initialRoutine.video_url || '');
     } else {
       setName('');
-      setCategory('Fuerza');
-      setEstimatedMinutes('45');
-      setDescription('');
-      setExercises([createEmptyExercise()]);
+      setEstimatedMinutes('30');
+      setVideoUrl('');
     }
     setError(null);
   }, [open, initialRoutine]);
 
-  const updateExercise = (index: number, patch: Partial<ExerciseItem>) => {
-    setExercises((prev) =>
-      prev.map((ex, idx) => (idx === index ? { ...ex, ...patch } : ex))
-    );
-  };
-
-  const removeExercise = (index: number) => {
-    setExercises((prev) =>
-      prev.length <= 1 ? prev : prev.filter((_, idx) => idx !== index)
-    );
-  };
-
   const handleSubmit = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('El nombre de la rutina es obligatorio.');
+      setError('El nombre del ejercicio es obligatorio.');
       return;
     }
 
-    const validExercises = exercises
-      .map((ex) => ({
-        ...ex,
-        name: ex.name.trim(),
-        sets: Math.max(1, Number(ex.sets) || 1),
-        reps: ex.reps.trim() || '10',
-        weight: ex.weight !== null && ex.weight !== undefined && !Number.isNaN(Number(ex.weight))
-          ? Number(ex.weight)
-          : null,
-        rest_seconds:
-          ex.rest_seconds !== null &&
-          ex.rest_seconds !== undefined &&
-          !Number.isNaN(Number(ex.rest_seconds))
-            ? Number(ex.rest_seconds)
-            : null,
-      }))
-      .filter((ex) => ex.name.length > 0);
+    const minutes = Number(estimatedMinutes);
+    if (!Number.isFinite(minutes) || minutes < 1) {
+      setError('Indica un tiempo de realización válido en minutos.');
+      return;
+    }
 
-    if (validExercises.length === 0) {
-      setError('Agrega al menos un ejercicio con nombre.');
+    const trimmedUrl = videoUrl.trim();
+    if (!trimmedUrl) {
+      setError('El enlace del video de YouTube es obligatorio.');
+      return;
+    }
+    if (!isValidHttpUrl(trimmedUrl)) {
+      setError('Ingresa un enlace válido (ej. https://www.youtube.com/...).');
       return;
     }
 
@@ -110,10 +74,11 @@ export function RoutineFormSheet({
       await onSave(
         {
           name: trimmedName,
-          category,
-          estimated_minutes: Math.max(1, Number(estimatedMinutes) || 45),
-          description: description.trim() || null,
-          exercises: validExercises,
+          estimated_minutes: Math.round(minutes),
+          video_url: trimmedUrl,
+          category: null,
+          description: null,
+          exercises: [],
         },
         initialRoutine?.id
       );
@@ -130,7 +95,7 @@ export function RoutineFormSheet({
       open={open}
       onClose={onClose}
       title={initialRoutine ? 'Editar rutina' : 'Nueva rutina'}
-      description="Define los ejercicios, series, repeticiones y descansos."
+      description="Ingresa el ejercicio, tiempo estimado y enlace del video de YouTube."
       footer={
         <div className="flex items-center gap-2">
           <Button
@@ -156,151 +121,31 @@ export function RoutineFormSheet({
     >
       <div className="space-y-4">
         <Input
-          label="Nombre de la rutina"
-          placeholder="Ej. Torso Fuerza"
+          label="Nombre del ejercicio"
+          placeholder="Ej. Full Body en casa"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
 
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium text-ink">Categoría</p>
-          <div className="flex flex-wrap gap-2">
-            {ROUTINE_CATEGORIES.map((cat) => {
-              const active = category === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className={[
-                    'min-h-[44px] px-3.5 rounded-xl text-sm font-medium border transition-colors',
-                    active
-                      ? 'bg-ink text-[#0B0B0C] border-ink'
-                      : 'bg-surface text-stone border-hairline hover:text-ink',
-                  ].join(' ')}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <Input
+          label="Tiempo de realización"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          unit="min"
+          numeric
+          value={estimatedMinutes}
+          onChange={(e) => setEstimatedMinutes(e.target.value)}
+        />
 
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Duración estimada"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            unit="min"
-            numeric
-            value={estimatedMinutes}
-            onChange={(e) => setEstimatedMinutes(e.target.value)}
-          />
-          <Input
-            label="Notas (opcional)"
-            placeholder="Enfoque o ritmo"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
-
-        {/* Dynamic exercises list */}
-        <div className="space-y-2.5 pt-2">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-ink">Ejercicios</p>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Plus className="w-3.5 h-3.5" strokeWidth={1.75} />}
-              onClick={() => setExercises((prev) => [...prev, createEmptyExercise()])}
-            >
-              Añadir
-            </Button>
-          </div>
-
-          <div className="rounded-xl border border-hairline divide-y divide-hairline overflow-hidden bg-surface">
-            {exercises.map((ex, index) => (
-              <div key={ex.id ?? index} className="p-3 space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono tabular-nums text-xs text-stone w-5 shrink-0">
-                    {index + 1}.
-                  </span>
-                  <div className="flex-1">
-                    <Input
-                      placeholder="Nombre del ejercicio (ej. Press banca)"
-                      value={ex.name}
-                      onChange={(e) => updateExercise(index, { name: e.target.value })}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Quitar ejercicio ${index + 1}`}
-                    disabled={exercises.length <= 1}
-                    onClick={() => removeExercise(index)}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-stone hover:text-danger disabled:opacity-30 transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-4 gap-2">
-                  <Input
-                    label="Series"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    numeric
-                    value={String(ex.sets)}
-                    onChange={(e) =>
-                      updateExercise(index, { sets: Number(e.target.value) || 1 })
-                    }
-                  />
-                  <Input
-                    label="Reps"
-                    placeholder="8-12"
-                    numeric
-                    value={ex.reps}
-                    onChange={(e) => updateExercise(index, { reps: e.target.value })}
-                  />
-                  <Input
-                    label="Peso"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.5"
-                    unit="kg"
-                    numeric
-                    placeholder="-"
-                    value={ex.weight ?? ''}
-                    onChange={(e) =>
-                      updateExercise(index, {
-                        weight: e.target.value === '' ? null : Number(e.target.value),
-                      })
-                    }
-                  />
-                  <Input
-                    label="Desc."
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    step={5}
-                    unit="s"
-                    numeric
-                    placeholder="60"
-                    value={ex.rest_seconds ?? ''}
-                    onChange={(e) =>
-                      updateExercise(index, {
-                        rest_seconds:
-                          e.target.value === '' ? null : Number(e.target.value),
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Input
+          label="Enlace del video de YouTube"
+          type="url"
+          inputMode="url"
+          placeholder="https://www.youtube.com/watch?v=..."
+          value={videoUrl}
+          onChange={(e) => setVideoUrl(e.target.value)}
+        />
 
         {error && (
           <p className="text-xs text-danger" role="alert">

@@ -36,6 +36,7 @@ export interface Routine {
   description: string | null;
   category: string | null;
   estimated_minutes: number;
+  video_url: string | null;
   exercises: ExerciseItem[];
   created_at: string;
   updated_at: string;

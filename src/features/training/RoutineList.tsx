@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, Dumbbell, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Clock, Dumbbell, ExternalLink, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { Button, EmptyState } from '../../components/ui';
 import type { Routine } from '../../types/database';
 
@@ -36,7 +36,7 @@ export function RoutineList({
       <EmptyState
         icon={<Dumbbell className="w-6 h-6" strokeWidth={1.75} />}
         title="Sin rutinas todavía"
-        description="Crea tu primera rutina con ejercicios, series, repeticiones y descansos."
+        description="Crea tu primera rutina con el nombre del ejercicio, tiempo y video de YouTube."
         action={
           <Button
             variant="accent"
@@ -74,32 +74,26 @@ export function RoutineList({
             <div key={routine.id} className="p-4 space-y-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-semibold text-ink truncate">
-                      {routine.name}
-                    </h3>
-                    {routine.category && (
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-subtle text-stone">
-                        {routine.category}
-                      </span>
-                    )}
-                  </div>
+                  <h3 className="text-base font-semibold text-ink truncate">
+                    {routine.name}
+                  </h3>
 
-                  {routine.description && (
-                    <p className="mt-1 text-xs text-stone line-clamp-2">
-                      {routine.description}
-                    </p>
-                  )}
-
-                  <div className="mt-1.5 flex items-center gap-3 text-xs text-stone font-mono tabular-nums">
-                    <span className="inline-flex items-center gap-1">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-stone">
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                       <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
                       {routine.estimated_minutes} min
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Dumbbell className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      {routine.exercises.length} ej.
-                    </span>
+                    {routine.video_url && (
+                      <a
+                        href={routine.video_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-terracotta hover:underline font-medium"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        Ver en YouTube
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>

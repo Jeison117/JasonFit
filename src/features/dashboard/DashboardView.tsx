@@ -1,4 +1,12 @@
-import { ArrowRight, CheckCircle2, Dumbbell, Flame, Moon, Plus, Utensils } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Dumbbell,
+  ExternalLink,
+  Flame,
+  Moon,
+  Plus,
+} from 'lucide-react';
 import type { AppTab } from '../../components/layout/AppShell';
 import { Button, ProgressBar } from '../../components/ui';
 import type {
@@ -8,6 +16,7 @@ import type {
   WeeklyPlan,
   WorkoutLog,
 } from '../../types/database';
+import { StreakContributionGrid } from './StreakContributionGrid';
 
 export interface DashboardStreakSummary {
   currentStreak: number;
@@ -25,6 +34,7 @@ export interface DashboardViewProps {
   streak: DashboardStreakSummary;
   loading?: boolean;
   onNavigate: (tab: AppTab) => void;
+  onQuickAddFood: () => void;
 }
 
 function getTodayIso(): string {
@@ -49,6 +59,7 @@ export function DashboardView({
   streak,
   loading = false,
   onNavigate,
+  onQuickAddFood,
 }: DashboardViewProps) {
   const todayIso = getTodayIso();
   const todayDow = getTodayDayOfWeek();
@@ -63,7 +74,6 @@ export function DashboardView({
   const protGoal = settings?.daily_protein_goal ?? 150;
   const carbsGoal = settings?.daily_carbs_goal ?? 220;
   const fatGoal = settings?.daily_fat_goal ?? 70;
-  const weeklyGoal = settings?.weekly_workout_goal ?? 4;
 
   const totals = foodLogs.reduce(
     (acc, item) => ({
@@ -79,7 +89,7 @@ export function DashboardView({
 
   return (
     <div className="space-y-6">
-      {/* Streak & weekly workout goal */}
+      {/* Streak & GitHub-style monthly contribution grid */}
       <section className="rounded-card border border-hairline bg-surface divide-y divide-hairline">
         <div className="flex items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-3">
@@ -106,13 +116,9 @@ export function DashboardView({
         </div>
 
         <div className="px-4 py-3.5">
-          <ProgressBar
-            label="Sesiones esta semana"
-            value={streak.weeklyCompleted}
-            max={weeklyGoal}
-            valueLabel={`${streak.weeklyCompleted} / ${weeklyGoal}`}
-            tone={streak.weeklyCompleted >= weeklyGoal ? 'success' : 'terracotta'}
-            size="sm"
+          <StreakContributionGrid
+            workoutLogs={workoutLogs}
+            weeklyPlan={weeklyPlan}
           />
         </div>
       </section>
@@ -176,20 +182,12 @@ export function DashboardView({
           ) : todayRoutine ? (
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-base font-semibold text-ink">
+                <div className="min-w-0">
+                  <p className="text-base font-semibold text-ink truncate">
                     {todayRoutine.name}
                   </p>
-                  <p className="text-xs text-stone mt-0.5">
-                    {todayRoutine.category ? `${todayRoutine.category} · ` : ''}
-                    <span className="font-mono tabular-nums">
-                      {todayRoutine.estimated_minutes} min
-                    </span>{' '}
-                    ·{' '}
-                    <span className="font-mono tabular-nums">
-                      {todayRoutine.exercises.length}
-                    </span>{' '}
-                    ejercicios
+                  <p className="text-xs text-stone mt-0.5 font-mono tabular-nums">
+                    {todayRoutine.estimated_minutes} min
                   </p>
                 </div>
                 <Dumbbell
@@ -197,13 +195,27 @@ export function DashboardView({
                   strokeWidth={1.75}
                 />
               </div>
-              <Button
-                variant="accent"
-                fullWidth
-                onClick={() => onNavigate('entreno')}
-              >
-                Iniciar entreno
-              </Button>
+
+              <div className="flex items-center gap-2">
+                {todayRoutine.video_url ? (
+                  <a
+                    href={todayRoutine.video_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+                  >
+                    <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                    <span>Ir al entrenamiento</span>
+                  </a>
+                ) : null}
+                <Button
+                  variant={todayRoutine.video_url ? 'secondary' : 'accent'}
+                  fullWidth={!todayRoutine.video_url}
+                  onClick={() => onNavigate('entreno')}
+                >
+                  {todayRoutine.video_url ? 'Registrar' : 'Iniciar entreno'}
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="flex items-center justify-between gap-3">
@@ -231,14 +243,24 @@ export function DashboardView({
       <section className="rounded-card border border-hairline bg-surface divide-y divide-hairline">
         <div className="flex items-center justify-between px-4 py-3">
           <h2 className="text-sm font-semibold text-ink">Nutrición de hoy</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('nutricion')}
-            className="min-h-[44px] -my-2 px-2 inline-flex items-center gap-1 text-xs font-medium text-stone hover:text-ink transition-colors"
-          >
-            <span>Ver diario</span>
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-          </button>
+          <div className="flex items-center gap-1 -my-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('nutricion')}
+              className="min-h-[44px] px-2 inline-flex items-center gap-1 text-xs font-medium text-stone hover:text-ink transition-colors"
+            >
+              <span>Ver diario</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              aria-label="Registrar comida"
+              onClick={onQuickAddFood}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-terracotta text-white hover:opacity-90 transition-opacity"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </div>
         </div>
 
         <div className="p-4 space-y-4">
@@ -306,26 +328,6 @@ export function DashboardView({
           </div>
         </div>
       </section>
-
-      {/* Quick actions */}
-      <div className="grid grid-cols-2 gap-3">
-        <Button
-          variant="primary"
-          fullWidth
-          leftIcon={<Plus className="h-4 w-4" strokeWidth={1.75} />}
-          onClick={() => onNavigate('nutricion')}
-        >
-          Registrar comida
-        </Button>
-        <Button
-          variant="secondary"
-          fullWidth
-          leftIcon={<Utensils className="h-4 w-4" strokeWidth={1.75} />}
-          onClick={() => onNavigate('nutricion')}
-        >
-          Recetas
-        </Button>
-      </div>
     </div>
   );
 }
