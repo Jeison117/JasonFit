@@ -4,7 +4,8 @@ export type ProgressTone =
   | 'protein'
   | 'carbs'
   | 'fat'
-  | 'success';
+  | 'success'
+  | 'danger';
 
 export interface ProgressBarProps {
   value: number;
@@ -23,6 +24,7 @@ const toneClasses: Record<ProgressTone, string> = {
   carbs: 'bg-carbs',
   fat: 'bg-fat',
   success: 'bg-success',
+  danger: 'bg-danger',
 };
 
 export function ProgressBar({

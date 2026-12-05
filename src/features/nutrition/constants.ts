@@ -7,13 +7,6 @@ export const MEAL_OPTIONS: ReadonlyArray<{ value: MealType; label: string }> = [
   { value: 'snack', label: 'Snack' },
 ];
 
-export const MEAL_LABELS: Record<MealType, string> = {
-  desayuno: 'Desayuno',
-  almuerzo: 'Almuerzo',
-  cena: 'Cena',
-  snack: 'Snack',
-};
-
 export const SERVING_UNITS: ReadonlyArray<string> = [
   'g',
   'ml',
@@ -21,6 +14,14 @@ export const SERVING_UNITS: ReadonlyArray<string> = [
   'cda',
   'taza',
 ];
+
+export function getSuggestedMealType(date: Date = new Date()): MealType {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 11) return 'desayuno';
+  if (hour >= 11 && hour < 16) return 'almuerzo';
+  if (hour >= 16 && hour < 19) return 'snack';
+  return 'cena';
+}
 
 export function formatSpanishDate(dateStr: string, todayStr: string): string {
   if (dateStr === todayStr) {

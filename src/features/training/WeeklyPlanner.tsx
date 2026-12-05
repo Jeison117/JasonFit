@@ -193,8 +193,7 @@ export function WeeklyPlanner({ weeklyPlan, routines, onSaveDay }: WeeklyPlanner
                             {routine.name}
                           </p>
                           <p className="text-xs text-stone font-mono tabular-nums">
-                            {routine.category ? `${routine.category} · ` : ''}
-                            {routine.estimated_minutes} min · {routine.exercises.length} ej.
+                            {routine.estimated_minutes} min
                           </p>
                         </div>
                         {selected && (

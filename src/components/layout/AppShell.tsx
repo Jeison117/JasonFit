@@ -6,7 +6,6 @@ export type AppTab = 'hoy' | 'entreno' | 'nutricion' | 'ajustes';
 export interface AppShellProps {
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
-  headerRight?: ReactNode;
   children: ReactNode;
 }
 
@@ -26,21 +25,17 @@ const NAV_ITEMS: NavItem[] = [
 export function AppShell({
   activeTab,
   onTabChange,
-  headerRight,
   children,
 }: AppShellProps) {
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink">
       <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/95 backdrop-blur-sm pt-safe">
+        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/95 backdrop-blur-md pt-safe">
           <div className="flex h-14 items-center justify-between px-4">
             <span className="font-sans text-xl font-semibold tracking-[-0.02em] text-ink select-none">
               JasonFit
             </span>
-            {headerRight && (
-              <div className="flex items-center gap-2">{headerRight}</div>
-            )}
           </div>
         </header>
 

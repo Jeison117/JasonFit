@@ -85,7 +85,9 @@ export function RecipeBuilderSheet({
     }
 
     setPickerIngredientId(ingredients[0]?.id ?? '');
-  }, [open, recipe, existingItems, ingredients]);
+    // Only reset builder state when opening or switching the target recipe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, recipe?.id]);
 
   const totals = useMemo(() => {
     let calories = 0;
@@ -325,7 +327,7 @@ export function RecipeBuilderSheet({
                 aria-label="Seleccionar ingrediente"
                 value={pickerIngredientId}
                 onChange={(e) => setPickerIngredientId(e.target.value)}
-                className="flex-1 min-h-[46px] rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                className="flex-1 min-h-[46px] rounded-xl border border-hairline bg-surface px-3 py-2 text-base text-ink focus:border-ink focus:outline-none"
               >
                 {ingredients.map((ing) => (
                   <option key={ing.id} value={ing.id}>

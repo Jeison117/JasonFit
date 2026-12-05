@@ -24,6 +24,7 @@ export function RecipeList({
   busy = false,
 }: RecipeListProps) {
   const [search, setSearch] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const itemCountByRecipe = useMemo(() => {
     const counts = new Map<string, number>();
@@ -91,73 +92,102 @@ export function RecipeList({
             const perCarbs = recipe.total_carbs / servings;
             const perFat = recipe.total_fat / servings;
             const ingCount = itemCountByRecipe.get(recipe.id) ?? 0;
+            const isConfirming = confirmDeleteId === recipe.id;
 
             return (
-              <div
-                key={recipe.id}
-                className="flex items-center gap-3 pl-3.5 pr-1.5 py-2.5"
-              >
-                {recipe.image_url ? (
-                  <img
-                    src={recipe.image_url}
-                    alt={recipe.name}
-                    className="h-12 w-12 shrink-0 rounded-lg object-cover border border-hairline"
-                  />
-                ) : (
-                  <div
-                    className="h-12 w-12 shrink-0 rounded-lg bg-subtle flex items-center justify-center text-stone"
-                    aria-hidden="true"
-                  >
-                    <BookOpen className="h-5 w-5" strokeWidth={1.75} />
+              <div key={recipe.id} className="pl-3.5 pr-1.5 py-2.5 space-y-2">
+                <div className="flex items-center gap-3">
+                  {recipe.image_url ? (
+                    <img
+                      src={recipe.image_url}
+                      alt={recipe.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-12 w-12 shrink-0 rounded-lg object-cover border border-hairline"
+                    />
+                  ) : (
+                    <div
+                      className="h-12 w-12 shrink-0 rounded-lg bg-subtle flex items-center justify-center text-stone"
+                      aria-hidden="true"
+                    >
+                      <BookOpen className="h-5 w-5" strokeWidth={1.75} />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink">
+                      {recipe.name}
+                    </p>
+                    <p className="truncate text-xs text-stone font-mono tabular-nums">
+                      {servings} porc. · {ingCount} ing.
+                    </p>
+                    <p className="mt-0.5 text-xs font-mono tabular-nums text-stone">
+                      <span className="font-semibold text-ink">
+                        {perCal} kcal/porc.
+                      </span>{' '}
+                      · <span className="text-protein">P {formatMacroValue(perPro)}g</span>{' '}
+                      · <span className="text-carbs">C {formatMacroValue(perCarbs)}g</span>{' '}
+                      · <span className="text-fat">G {formatMacroValue(perFat)}g</span>
+                    </p>
+                  </div>
+
+                  {!isConfirming && (
+                    <div className="flex items-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onQuickLog(recipe)}
+                        disabled={busy}
+                        aria-label={`Registrar ${recipe.name} en comida`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-terracotta hover:bg-subtle transition-colors disabled:opacity-50"
+                      >
+                        <Plus className="h-5 w-5" strokeWidth={1.75} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onEdit(recipe)}
+                        disabled={busy}
+                        aria-label={`Editar ${recipe.name}`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone hover:text-ink hover:bg-subtle transition-colors disabled:opacity-50"
+                      >
+                        <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(recipe.id)}
+                        disabled={busy}
+                        aria-label={`Eliminar ${recipe.name}`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone hover:text-danger hover:bg-subtle transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {isConfirming && (
+                  <div className="flex items-center justify-end gap-2 pr-2 pt-1">
+                    <span className="text-xs text-stone mr-auto">¿Eliminar receta?</span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setConfirmDeleteId(null)}
+                      disabled={busy}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      loading={busy}
+                      onClick={() => {
+                        onDelete(recipe);
+                        setConfirmDeleteId(null);
+                      }}
+                    >
+                      Eliminar
+                    </Button>
                   </div>
                 )}
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">
-                    {recipe.name}
-                  </p>
-                  <p className="truncate text-xs text-stone font-mono tabular-nums">
-                    {servings} porc. · {ingCount} ing.
-                  </p>
-                  <p className="mt-0.5 text-xs font-mono tabular-nums text-stone">
-                    <span className="font-semibold text-ink">
-                      {perCal} kcal/porc.
-                    </span>{' '}
-                    · <span className="text-protein">P {formatMacroValue(perPro)}g</span>{' '}
-                    · <span className="text-carbs">C {formatMacroValue(perCarbs)}g</span>{' '}
-                    · <span className="text-fat">G {formatMacroValue(perFat)}g</span>
-                  </p>
-                </div>
-
-                <div className="flex items-center shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onQuickLog(recipe)}
-                    disabled={busy}
-                    aria-label={`Registrar ${recipe.name} en comida`}
-                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-terracotta hover:bg-subtle transition-colors disabled:opacity-50"
-                  >
-                    <Plus className="h-5 w-5" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onEdit(recipe)}
-                    disabled={busy}
-                    aria-label={`Editar ${recipe.name}`}
-                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone hover:text-ink hover:bg-subtle transition-colors disabled:opacity-50"
-                  >
-                    <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDelete(recipe)}
-                    disabled={busy}
-                    aria-label={`Eliminar ${recipe.name}`}
-                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-stone hover:text-danger hover:bg-subtle transition-colors disabled:opacity-50"
-                  >
-                    <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                  </button>
-                </div>
               </div>
             );
           })}

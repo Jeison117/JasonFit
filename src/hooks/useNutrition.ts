@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readCache, writeCache } from '../lib/cache';
 import { insforge } from '../lib/insforge';
 import { deleteMedia } from '../lib/storage';
 import type {
@@ -77,68 +78,202 @@ export interface DailyMacroTotals {
   fat: number;
 }
 
-export function useNutrition(initialDate?: string) {
-  const [selectedDate, setSelectedDate] = useState<string>(
-    () => initialDate ?? getTodayISO()
+interface NutritionCatalogCache {
+  ingredients: Ingredient[];
+  recipes: Recipe[];
+  recipeIngredients: RecipeIngredient[];
+}
+
+const CATALOG_CACHE_KEY = 'nutrition:catalog';
+const TODAY_LOGS_CACHE_KEY = 'nutrition:todayLogs';
+
+function computeTotalsFromLogs(logs: FoodLog[]): DailyMacroTotals {
+  return logs.reduce<DailyMacroTotals>(
+    (acc, item) => ({
+      calories: Math.round(acc.calories + Number(item.calories || 0)),
+      protein: roundOne(acc.protein + Number(item.protein || 0)),
+      carbs: roundOne(acc.carbs + Number(item.carbs || 0)),
+      fat: roundOne(acc.fat + Number(item.fat || 0)),
+    }),
+    { calories: 0, protein: 0, carbs: 0, fat: 0 }
   );
-  const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [recipeIngredients, setRecipeIngredients] = useState<RecipeIngredient[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+}
+
+export function useNutrition(initialDate?: string) {
+  const todayISO = getTodayISO();
+  const [selectedDate, setSelectedDate] = useState<string>(
+    () => initialDate ?? todayISO
+  );
+
+  const cachedCatalog = readCache<NutritionCatalogCache>(CATALOG_CACHE_KEY);
+  const cachedTodayLogs = readCache<{ date: string; logs: FoodLog[] }>(TODAY_LOGS_CACHE_KEY);
+  const initialTodayLogs =
+    cachedTodayLogs && cachedTodayLogs.date === todayISO ? cachedTodayLogs.logs : [];
+
+  const [foodLogs, setFoodLogs] = useState<FoodLog[]>(
+    () => (initialDate && initialDate !== todayISO ? [] : initialTodayLogs)
+  );
+  const [todayFoodLogs, setTodayFoodLogs] = useState<FoodLog[]>(initialTodayLogs);
+  const [ingredients, setIngredients] = useState<Ingredient[]>(
+    () => cachedCatalog?.ingredients ?? []
+  );
+  const [recipes, setRecipes] = useState<Recipe[]>(() => cachedCatalog?.recipes ?? []);
+  const [recipeIngredients, setRecipeIngredients] = useState<RecipeIngredient[]>(
+    () => cachedCatalog?.recipeIngredients ?? []
+  );
+
+  const [loading, setLoading] = useState<boolean>(!cachedCatalog);
+  const [logsLoading, setLogsLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  const logsByDateRef = useRef<Map<string, FoodLog[]>>(
+    new Map(initialTodayLogs.length > 0 ? [[todayISO, initialTodayLogs]] : [])
+  );
+  const selectedDateRef = useRef(selectedDate);
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
+
+  const catalogRef = useRef<NutritionCatalogCache>({
+    ingredients,
+    recipes,
+    recipeIngredients,
+  });
+  useEffect(() => {
+    catalogRef.current = { ingredients, recipes, recipeIngredients };
+  }, [ingredients, recipes, recipeIngredients]);
+
+  const persistCatalog = useCallback((patch: Partial<NutritionCatalogCache>) => {
+    const next: NutritionCatalogCache = { ...catalogRef.current, ...patch };
+    catalogRef.current = next;
+    writeCache(CATALOG_CACHE_KEY, next);
+  }, []);
+
+  const syncLogsCache = useCallback((dateStr: string, logs: FoodLog[]) => {
+    logsByDateRef.current.set(dateStr, logs);
+    const currentToday = getTodayISO();
+    if (dateStr === currentToday) {
+      setTodayFoodLogs(logs);
+      writeCache(TODAY_LOGS_CACHE_KEY, { date: currentToday, logs });
+    }
+    if (dateStr === selectedDateRef.current) {
+      setFoodLogs(logs);
+    }
+  }, []);
 
   const fetchCatalog = useCallback(async () => {
     const [ingRes, recRes, recIngRes] = await Promise.all([
       insforge.database
         .from('ingredients')
-        .select('*')
+        .select('id,name,brand,serving_size,serving_unit,calories,protein,fat,carbs,image_url,image_key,created_at')
         .order('name', { ascending: true }),
       insforge.database
         .from('recipes')
-        .select('*')
+        .select('id,name,description,servings,total_calories,total_protein,total_fat,total_carbs,image_url,image_key,created_at')
         .order('name', { ascending: true }),
-      insforge.database.from('recipe_ingredients').select('*'),
+      insforge.database
+        .from('recipe_ingredients')
+        .select('id,recipe_id,ingredient_id,quantity'),
     ]);
 
     if (ingRes.error) throw new Error(ingRes.error.message);
     if (recRes.error) throw new Error(recRes.error.message);
     if (recIngRes.error) throw new Error(recIngRes.error.message);
 
-    setIngredients((ingRes.data ?? []) as Ingredient[]);
-    setRecipes((recRes.data ?? []) as Recipe[]);
-    setRecipeIngredients((recIngRes.data ?? []) as RecipeIngredient[]);
-  }, []);
+    const nextIngredients = (ingRes.data ?? []) as Ingredient[];
+    const nextRecipes = (recRes.data ?? []) as Recipe[];
+    const nextRI = (recIngRes.data ?? []) as RecipeIngredient[];
 
-  const fetchLogsForDate = useCallback(async (dateStr: string) => {
-    const { data, error: logsError } = await insforge.database
-      .from('food_logs')
-      .select('*')
-      .eq('log_date', dateStr)
-      .order('logged_at', { ascending: true });
+    setIngredients(nextIngredients);
+    setRecipes(nextRecipes);
+    setRecipeIngredients(nextRI);
+    persistCatalog({
+      ingredients: nextIngredients,
+      recipes: nextRecipes,
+      recipeIngredients: nextRI,
+    });
+  }, [persistCatalog]);
 
-    if (logsError) throw new Error(logsError.message);
-    setFoodLogs((data ?? []) as FoodLog[]);
-  }, []);
+  const fetchLogsForDate = useCallback(
+    async (dateStr: string, showSpinner = false) => {
+      const memCached = logsByDateRef.current.get(dateStr);
+      if (memCached && dateStr === selectedDateRef.current) {
+        setFoodLogs(memCached);
+      } else if (showSpinner) {
+        setLogsLoading(true);
+      }
+
+      try {
+        const { data, error: logsError } = await insforge.database
+          .from('food_logs')
+          .select('id,log_date,meal_type,entry_type,ingredient_id,recipe_id,name,quantity,calories,protein,fat,carbs,image_url,logged_at')
+          .eq('log_date', dateStr)
+          .order('logged_at', { ascending: true });
+
+        if (logsError) throw new Error(logsError.message);
+        syncLogsCache(dateStr, (data ?? []) as FoodLog[]);
+      } finally {
+        setLogsLoading(false);
+      }
+    },
+    [syncLogsCache]
+  );
+
+  // Initial load: catalog + initial date logs (only once)
+  useEffect(() => {
+    let active = true;
+    const loadInitial = async () => {
+      setError(null);
+      try {
+        await Promise.all([
+          fetchCatalog(),
+          fetchLogsForDate(selectedDateRef.current, false),
+        ]);
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : 'Error al cargar datos de nutrición'
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadInitial();
+    return () => {
+      active = false;
+    };
+  }, [fetchCatalog, fetchLogsForDate]);
+
+  // Date switch: fetch ONLY food_logs for the newly selected date
+  const isFirstDateEffectRef = useRef(true);
+  useEffect(() => {
+    if (isFirstDateEffectRef.current) {
+      isFirstDateEffectRef.current = false;
+      return;
+    }
+    setError(null);
+    void fetchLogsForDate(selectedDate, true).catch((err) => {
+      setError(
+        err instanceof Error ? err.message : 'Error al cargar el registro del día'
+      );
+    });
+  }, [selectedDate, fetchLogsForDate]);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      await Promise.all([fetchCatalog(), fetchLogsForDate(selectedDate)]);
+      await Promise.all([
+        fetchCatalog(),
+        fetchLogsForDate(selectedDateRef.current, false),
+      ]);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar datos de nutrición'
       );
-    } finally {
-      setLoading(false);
     }
-  }, [fetchCatalog, fetchLogsForDate, selectedDate]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  }, [fetchCatalog, fetchLogsForDate]);
 
   const goToPrevDay = useCallback(() => {
     setSelectedDate((prev) => shiftDateISO(prev, -1));
@@ -148,17 +283,68 @@ export function useNutrition(initialDate?: string) {
     setSelectedDate((prev) => shiftDateISO(prev, 1));
   }, []);
 
-  const dailyTotals = useMemo<DailyMacroTotals>(() => {
-    return foodLogs.reduce<DailyMacroTotals>(
-      (acc, item) => ({
-        calories: Math.round(acc.calories + Number(item.calories || 0)),
-        protein: roundOne(acc.protein + Number(item.protein || 0)),
-        carbs: roundOne(acc.carbs + Number(item.carbs || 0)),
-        fat: roundOne(acc.fat + Number(item.fat || 0)),
-      }),
-      { calories: 0, protein: 0, carbs: 0, fat: 0 }
-    );
-  }, [foodLogs]);
+  const dailyTotals = useMemo<DailyMacroTotals>(
+    () => computeTotalsFromLogs(foodLogs),
+    [foodLogs]
+  );
+
+  const todayTotals = useMemo<DailyMacroTotals>(
+    () => computeTotalsFromLogs(todayFoodLogs),
+    [todayFoodLogs]
+  );
+
+  /** Recalculate stored totals on affected recipes whenever an ingredient changes or is removed */
+  const syncAffectedRecipeTotals = useCallback(
+    async (
+      affectedRecipeIds: Set<string>,
+      nextIngredients: Ingredient[],
+      nextRecipeIngredients: RecipeIngredient[]
+    ) => {
+      if (affectedRecipeIds.size === 0) return;
+      const ingMap = new Map(nextIngredients.map((i) => [i.id, i]));
+      const updatedRecipes = [...catalogRef.current.recipes];
+      const updatesToPersist: Array<{ id: string; patch: Partial<Recipe> }> = [];
+
+      for (let idx = 0; idx < updatedRecipes.length; idx++) {
+        const rec = updatedRecipes[idx];
+        if (!affectedRecipeIds.has(rec.id)) continue;
+
+        const items = nextRecipeIngredients.filter((ri) => ri.recipe_id === rec.id);
+        let cal = 0;
+        let pro = 0;
+        let carb = 0;
+        let fat = 0;
+        for (const item of items) {
+          const ing = ingMap.get(item.ingredient_id);
+          if (!ing) continue;
+          const q = Number(item.quantity) || 0;
+          cal += Number(ing.calories) * q;
+          pro += Number(ing.protein) * q;
+          carb += Number(ing.carbs) * q;
+          fat += Number(ing.fat) * q;
+        }
+
+        const patch = {
+          total_calories: Math.round(cal),
+          total_protein: roundOne(pro),
+          total_carbs: roundOne(carb),
+          total_fat: roundOne(fat),
+        };
+        updatedRecipes[idx] = { ...rec, ...patch };
+        updatesToPersist.push({ id: rec.id, patch });
+      }
+
+      setRecipes(updatedRecipes);
+      persistCatalog({ recipes: updatedRecipes });
+
+      await Promise.all(
+        updatesToPersist.map(({ id, patch }) =>
+          insforge.database.from('recipes').update(patch).eq('id', id)
+        )
+      );
+    },
+    [persistCatalog]
+  );
 
   const insertFoodLog = useCallback(
     async (
@@ -179,9 +365,8 @@ export function useNutrition(initialDate?: string) {
         }
 
         const created = data[0] as FoodLog;
-        if (created.log_date === selectedDate) {
-          setFoodLogs((prev) => [...prev, created]);
-        }
+        const existingForDate = logsByDateRef.current.get(created.log_date) ?? [];
+        syncLogsCache(created.log_date, [...existingForDate, created]);
         return created;
       } catch (err) {
         const msg =
@@ -192,7 +377,7 @@ export function useNutrition(initialDate?: string) {
         setSaving(false);
       }
     },
-    [selectedDate]
+    [syncLogsCache]
   );
 
   const logIngredient = useCallback(
@@ -270,8 +455,12 @@ export function useNutrition(initialDate?: string) {
   );
 
   const deleteFoodLog = useCallback(async (id: string): Promise<void> => {
-    setSaving(true);
+    const targetDate = selectedDateRef.current;
+    const prevLogs = logsByDateRef.current.get(targetDate) ?? foodLogs;
+    const nextLogs = prevLogs.filter((row) => row.id !== id);
+    syncLogsCache(targetDate, nextLogs);
     setError(null);
+
     try {
       const { error: delError } = await insforge.database
         .from('food_logs')
@@ -279,16 +468,14 @@ export function useNutrition(initialDate?: string) {
         .eq('id', id);
 
       if (delError) throw new Error(delError.message);
-      setFoodLogs((prev) => prev.filter((row) => row.id !== id));
     } catch (err) {
+      syncLogsCache(targetDate, prevLogs);
       const msg =
         err instanceof Error ? err.message : 'Error al eliminar registro';
       setError(msg);
       throw err;
-    } finally {
-      setSaving(false);
     }
-  }, []);
+  }, [foodLogs, syncLogsCache]);
 
   const createIngredient = useCallback(
     async (input: IngredientInput): Promise<Ingredient> => {
@@ -307,9 +494,11 @@ export function useNutrition(initialDate?: string) {
         }
 
         const created = data[0] as Ingredient;
-        setIngredients((prev) =>
-          [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+        const next = [...catalogRef.current.ingredients, created].sort((a, b) =>
+          a.name.localeCompare(b.name, 'es')
         );
+        setIngredients(next);
+        persistCatalog({ ingredients: next });
         return created;
       } catch (err) {
         const msg =
@@ -320,7 +509,7 @@ export function useNutrition(initialDate?: string) {
         setSaving(false);
       }
     },
-    []
+    [persistCatalog]
   );
 
   const updateIngredient = useCallback(
@@ -345,18 +534,26 @@ export function useNutrition(initialDate?: string) {
         }
 
         const updated = data[0] as Ingredient;
-        setIngredients((prev) =>
-          prev
-            .map((item) => (item.id === id ? updated : item))
-            .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+        const nextIngredients = catalogRef.current.ingredients
+          .map((item) => (item.id === id ? updated : item))
+          .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+        setIngredients(nextIngredients);
+        persistCatalog({ ingredients: nextIngredients });
+
+        const affectedRecipeIds = new Set(
+          catalogRef.current.recipeIngredients
+            .filter((ri) => ri.ingredient_id === id)
+            .map((ri) => ri.recipe_id)
+        );
+        void syncAffectedRecipeTotals(
+          affectedRecipeIds,
+          nextIngredients,
+          catalogRef.current.recipeIngredients
         );
 
         if (previousImageKey && previousImageKey !== input.image_key) {
-          try {
-            await deleteMedia(previousImageKey);
-          } catch (storageErr) {
-            console.warn('No se pudo eliminar imagen anterior:', storageErr);
-          }
+          void deleteMedia(previousImageKey).catch(() => {});
         }
 
         return updated;
@@ -371,7 +568,7 @@ export function useNutrition(initialDate?: string) {
         setSaving(false);
       }
     },
-    []
+    [persistCatalog, syncAffectedRecipeTotals]
   );
 
   const deleteIngredient = useCallback(
@@ -386,19 +583,27 @@ export function useNutrition(initialDate?: string) {
 
         if (delError) throw new Error(delError.message);
 
-        setIngredients((prev) =>
-          prev.filter((item) => item.id !== ingredient.id)
-        );
-        setRecipeIngredients((prev) =>
-          prev.filter((ri) => ri.ingredient_id !== ingredient.id)
+        const affectedRecipeIds = new Set(
+          catalogRef.current.recipeIngredients
+            .filter((ri) => ri.ingredient_id === ingredient.id)
+            .map((ri) => ri.recipe_id)
         );
 
+        const nextIngredients = catalogRef.current.ingredients.filter(
+          (item) => item.id !== ingredient.id
+        );
+        const nextRI = catalogRef.current.recipeIngredients.filter(
+          (ri) => ri.ingredient_id !== ingredient.id
+        );
+
+        setIngredients(nextIngredients);
+        setRecipeIngredients(nextRI);
+        persistCatalog({ ingredients: nextIngredients, recipeIngredients: nextRI });
+
+        void syncAffectedRecipeTotals(affectedRecipeIds, nextIngredients, nextRI);
+
         if (ingredient.image_key) {
-          try {
-            await deleteMedia(ingredient.image_key);
-          } catch (storageErr) {
-            console.warn('No se pudo eliminar imagen:', storageErr);
-          }
+          void deleteMedia(ingredient.image_key).catch(() => {});
         }
       } catch (err) {
         const msg =
@@ -411,7 +616,7 @@ export function useNutrition(initialDate?: string) {
         setSaving(false);
       }
     },
-    []
+    [persistCatalog, syncAffectedRecipeTotals]
   );
 
   const createRecipe = useCallback(
@@ -451,12 +656,17 @@ export function useNutrition(initialDate?: string) {
           insertedItems = (riData ?? []) as RecipeIngredient[];
         }
 
-        setRecipes((prev) =>
-          [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+        const nextRecipes = [...catalogRef.current.recipes, created].sort((a, b) =>
+          a.name.localeCompare(b.name, 'es')
         );
-        if (insertedItems.length > 0) {
-          setRecipeIngredients((prev) => [...prev, ...insertedItems]);
-        }
+        const nextRI =
+          insertedItems.length > 0
+            ? [...catalogRef.current.recipeIngredients, ...insertedItems]
+            : catalogRef.current.recipeIngredients;
+
+        setRecipes(nextRecipes);
+        setRecipeIngredients(nextRI);
+        persistCatalog({ recipes: nextRecipes, recipeIngredients: nextRI });
 
         return created;
       } catch (err) {
@@ -468,7 +678,7 @@ export function useNutrition(initialDate?: string) {
         setSaving(false);
       }
     },
-    []
+    [persistCatalog]
   );
 
   const updateRecipe = useCallback(
@@ -518,22 +728,20 @@ export function useNutrition(initialDate?: string) {
           insertedItems = (riData ?? []) as RecipeIngredient[];
         }
 
-        setRecipes((prev) =>
-          prev
-            .map((r) => (r.id === id ? updated : r))
-            .sort((a, b) => a.name.localeCompare(b.name, 'es'))
-        );
-        setRecipeIngredients((prev) => [
-          ...prev.filter((ri) => ri.recipe_id !== id),
+        const nextRecipes = catalogRef.current.recipes
+          .map((r) => (r.id === id ? updated : r))
+          .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        const nextRI = [
+          ...catalogRef.current.recipeIngredients.filter((ri) => ri.recipe_id !== id),
           ...insertedItems,
-        ]);
+        ];
+
+        setRecipes(nextRecipes);
+        setRecipeIngredients(nextRI);
+        persistCatalog({ recipes: nextRecipes, recipeIngredients: nextRI });
 
         if (previousImageKey && previousImageKey !== input.image_key) {
-          try {
-            await deleteMedia(previousImageKey);
-          } catch (storageErr) {
-            console.warn('No se pudo eliminar imagen anterior:', storageErr);
-          }
+          void deleteMedia(previousImageKey).catch(() => {});
         }
 
         return updated;
@@ -546,7 +754,7 @@ export function useNutrition(initialDate?: string) {
         setSaving(false);
       }
     },
-    []
+    [persistCatalog]
   );
 
   const deleteRecipe = useCallback(async (recipe: Recipe): Promise<void> => {
@@ -567,17 +775,16 @@ export function useNutrition(initialDate?: string) {
 
       if (delError) throw new Error(delError.message);
 
-      setRecipes((prev) => prev.filter((r) => r.id !== recipe.id));
-      setRecipeIngredients((prev) =>
-        prev.filter((ri) => ri.recipe_id !== recipe.id)
+      const nextRecipes = catalogRef.current.recipes.filter((r) => r.id !== recipe.id);
+      const nextRI = catalogRef.current.recipeIngredients.filter(
+        (ri) => ri.recipe_id !== recipe.id
       );
+      setRecipes(nextRecipes);
+      setRecipeIngredients(nextRI);
+      persistCatalog({ recipes: nextRecipes, recipeIngredients: nextRI });
 
       if (recipe.image_key) {
-        try {
-          await deleteMedia(recipe.image_key);
-        } catch (storageErr) {
-          console.warn('No se pudo eliminar imagen:', storageErr);
-        }
+        void deleteMedia(recipe.image_key).catch(() => {});
       }
     } catch (err) {
       const msg =
@@ -587,7 +794,7 @@ export function useNutrition(initialDate?: string) {
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [persistCatalog]);
 
   return {
     selectedDate,
@@ -595,11 +802,14 @@ export function useNutrition(initialDate?: string) {
     goToPrevDay,
     goToNextDay,
     foodLogs,
+    todayFoodLogs,
     ingredients,
     recipes,
     recipeIngredients,
     dailyTotals,
+    todayTotals,
     loading,
+    logsLoading,
     saving,
     error,
     refresh,

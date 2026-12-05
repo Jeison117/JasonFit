@@ -76,9 +76,6 @@ export function RoutineFormSheet({
           name: trimmedName,
           estimated_minutes: Math.round(minutes),
           video_url: trimmedUrl,
-          category: null,
-          description: null,
-          exercises: [],
         },
         initialRoutine?.id
       );

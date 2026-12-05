@@ -29,6 +29,13 @@ export function PhotoUpload({
   const [localPreview, setLocalPreview] = useState<string | null>(null);
 
   useEffect(() => {
+    if (error && localPreview) {
+      URL.revokeObjectURL(localPreview);
+      setLocalPreview(null);
+    }
+  }, [error, localPreview]);
+
+  useEffect(() => {
     return () => {
       if (localPreview) {
         URL.revokeObjectURL(localPreview);
@@ -89,6 +96,8 @@ export function PhotoUpload({
           <img
             src={previewUrl}
             alt={label}
+            loading="lazy"
+            decoding="async"
             className="h-44 w-full object-cover"
           />
           {loading && (

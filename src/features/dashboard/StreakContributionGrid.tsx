@@ -1,8 +1,6 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useMemo } from 'react';
 import { getDayOfWeekIndex, toLocalDateString } from '../../hooks/useTraining';
 import type { WeeklyPlan, WorkoutLog } from '../../types/database';
-import { MONTH_NAMES_ES } from '../training/constants';
 
 export interface StreakContributionGridProps {
   workoutLogs: WorkoutLog[];
@@ -15,7 +13,34 @@ interface DayCell {
   status: 'trained' | 'missed' | 'rest' | 'today' | 'future';
 }
 
-const WEEKDAY_ROWS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const SHORT_MONTHS_ES = [
+  'Ene',
+  'Feb',
+  'Mar',
+  'Abr',
+  'May',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dic',
+];
+
+const WEEKDAY_ROW_LABELS: Record<number, string> = {
+  0: 'Lun',
+  2: 'Mié',
+  4: 'Vie',
+};
+
+const STATUS_LABEL: Record<DayCell['status'], string> = {
+  trained: 'Entrenado',
+  missed: 'Sin entrenar',
+  rest: 'Descanso',
+  today: 'Hoy (pendiente)',
+  future: 'Próximo',
+};
 
 export function StreakContributionGrid({
   workoutLogs,
@@ -23,9 +48,8 @@ export function StreakContributionGrid({
 }: StreakContributionGridProps) {
   const today = new Date();
   const todayStr = toLocalDateString(today);
-
-  const [viewYear, setViewYear] = useState(today.getFullYear());
-  const [viewMonth, setViewMonth] = useState(today.getMonth()); // 0..11
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth();
 
   const loggedDates = useMemo(
     () => new Set(workoutLogs.map((l) => l.log_date)),
@@ -38,11 +62,11 @@ export function StreakContributionGrid({
     [weeklyPlan]
   );
 
-  /** Build columns (weeks of the month) × 7 rows (L..D), GitHub-style */
+  /** Build columns (weeks of the current month) × 7 rows (Lun..Dom), GitHub-style */
   const weeks = useMemo(() => {
-    const firstOfMonth = new Date(viewYear, viewMonth, 1);
+    const firstOfMonth = new Date(currentYear, currentMonth, 1);
     const firstDow = getDayOfWeekIndex(toLocalDateString(firstOfMonth)); // 0=L .. 6=D
-    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
     const totalSlots = firstDow + daysInMonth;
     const weekCount = Math.ceil(totalSlots / 7);
@@ -52,9 +76,9 @@ export function StreakContributionGrid({
     );
 
     for (let day = 1; day <= daysInMonth; day++) {
-      const m = String(viewMonth + 1).padStart(2, '0');
+      const m = String(currentMonth + 1).padStart(2, '0');
       const d = String(day).padStart(2, '0');
-      const dateStr = `${viewYear}-${m}-${d}`;
+      const dateStr = `${currentYear}-${m}-${d}`;
       const dow = getDayOfWeekIndex(dateStr);
       const weekIdx = Math.floor((firstDow + day - 1) / 7);
 
@@ -75,123 +99,82 @@ export function StreakContributionGrid({
     }
 
     return grid;
-  }, [viewYear, viewMonth, loggedDates, restDays, todayStr]);
-
-  const goPrevMonth = () => {
-    if (viewMonth === 0) {
-      setViewYear((y) => y - 1);
-      setViewMonth(11);
-    } else {
-      setViewMonth((m) => m - 1);
-    }
-  };
-
-  const goNextMonth = () => {
-    if (viewMonth === 11) {
-      setViewYear((y) => y + 1);
-      setViewMonth(0);
-    } else {
-      setViewMonth((m) => m + 1);
-    }
-  };
+  }, [currentYear, currentMonth, loggedDates, restDays, todayStr]);
 
   return (
-    <div className="space-y-2.5">
-      {/* Month selector */}
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-ink">
-          {MONTH_NAMES_ES[viewMonth]} {viewYear}
-        </span>
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            aria-label="Mes anterior"
-            onClick={goPrevMonth}
-            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-stone hover:text-ink hover:bg-subtle transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
-          </button>
-          <button
-            type="button"
-            aria-label="Mes siguiente"
-            onClick={goNextMonth}
-            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-stone hover:text-ink hover:bg-subtle transition-colors"
-          >
-            <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
-          </button>
-        </div>
-      </div>
-
-      {/* GitHub-style matrix: rows = L..D, columns = weeks of the month */}
-      <div className="flex items-start gap-2">
-        {/* Weekday labels column */}
-        <div className="grid grid-rows-7 gap-1.5 pt-5 shrink-0">
-          {WEEKDAY_ROWS.map((label) => (
+    <div className="inline-flex flex-col items-end gap-2">
+      {/* GitHub-style compact matrix: month label + Lun/Mié/Vie rows × current month weeks */}
+      <div className="inline-flex items-end gap-2">
+        {/* Alternating weekday labels */}
+        <div className="grid grid-rows-7 gap-[3px] shrink-0">
+          {Array.from({ length: 7 }, (_, rowIdx) => (
             <span
-              key={label}
-              className="h-5 flex items-center text-[10px] font-mono text-stone leading-none"
+              key={rowIdx}
+              className="h-[11px] flex items-center text-[10px] text-stone leading-none select-none"
             >
-              {label}
+              {WEEKDAY_ROW_LABELS[rowIdx] ?? ''}
             </span>
           ))}
         </div>
 
-        {/* Week columns */}
-        <div
-          className="grid gap-1.5 flex-1"
-          style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
-        >
-          {weeks.map((week, wIdx) => (
-            <div key={wIdx} className="space-y-1.5">
-              <div className="text-center text-[10px] font-mono tabular-nums text-stone leading-none h-3.5">
-                S{wIdx + 1}
-              </div>
-              <div className="grid grid-rows-7 gap-1.5">
+        {/* Month header + week columns */}
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] font-medium text-stone leading-none">
+            {SHORT_MONTHS_ES[currentMonth]}
+          </span>
+          <div className="flex gap-[3px]">
+            {weeks.map((week, wIdx) => (
+              <div key={wIdx} className="grid grid-rows-7 gap-[3px]">
                 {week.map((cell, dIdx) => {
                   if (!cell) {
-                    return <div key={`empty-${wIdx}-${dIdx}`} className="h-5" />;
+                    return (
+                      <div
+                        key={`empty-${wIdx}-${dIdx}`}
+                        className="w-[11px] h-[11px]"
+                        aria-hidden="true"
+                      />
+                    );
                   }
 
                   const cellClasses =
                     cell.status === 'trained'
-                      ? 'bg-[#22C55E] border-[#22C55E] text-[#052E16] font-semibold'
+                      ? 'bg-[#39D353] border-[#39D353]/80'
                       : cell.status === 'missed'
-                        ? 'bg-[#DC2626] border-[#DC2626] text-white font-medium'
+                        ? 'bg-[#EF4444] border-[#EF4444]/80'
                         : cell.status === 'rest'
-                          ? 'bg-[#050506] border-[#26262B] text-stone'
+                          ? 'bg-[#050506] border-[#242429]'
                           : cell.status === 'today'
-                            ? 'bg-subtle border-ink/60 text-ink font-semibold'
-                            : 'bg-subtle/40 border-hairline/60 text-stone/60';
+                            ? 'bg-[#161B22] border-ink/70'
+                            : 'bg-[#161B22] border-[#21262D]';
 
                   return (
                     <div
                       key={cell.dateStr}
-                      title={`${cell.dateStr}`}
-                      className={`h-5 rounded-[4px] border flex items-center justify-center font-mono tabular-nums text-[10px] leading-none ${cellClasses}`}
-                    >
-                      {cell.day}
-                    </div>
+                      title={`${cell.day} ${SHORT_MONTHS_ES[currentMonth]} · ${STATUS_LABEL[cell.status]}`}
+                      aria-label={`${cell.day} ${SHORT_MONTHS_ES[currentMonth]}: ${STATUS_LABEL[cell.status]}`}
+                      className={`w-[11px] h-[11px] rounded-[2px] border ${cellClasses}`}
+                    />
                   );
                 })}
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="pt-1 flex flex-wrap items-center gap-4 text-[11px] text-stone">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#22C55E]" aria-hidden="true" />
-          Entrenado
+      {/* Minimalist legend */}
+      <div className="flex items-center gap-2.5 text-[10px] text-stone leading-none">
+        <span className="inline-flex items-center gap-1">
+          <span className="w-[9px] h-[9px] rounded-[2px] bg-[#39D353]" aria-hidden="true" />
+          Entreno
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#DC2626]" aria-hidden="true" />
-          Sin marcar
+        <span className="inline-flex items-center gap-1">
+          <span className="w-[9px] h-[9px] rounded-[2px] bg-[#EF4444]" aria-hidden="true" />
+          Falta
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1">
           <span
-            className="w-2.5 h-2.5 rounded-[3px] bg-[#050506] border border-[#26262B]"
+            className="w-[9px] h-[9px] rounded-[2px] bg-[#050506] border border-[#242429]"
             aria-hidden="true"
           />
           Descanso

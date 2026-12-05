@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
 import { Button, Input, Sheet } from '../../components/ui';
 import { toLocalDateString, type LogWorkoutInput } from '../../hooks/useTraining';
-import type { CompletedExerciseItem, Routine } from '../../types/database';
+import type { Routine } from '../../types/database';
 
 export interface WorkoutLoggerSheetProps {
   open: boolean;
@@ -10,17 +9,6 @@ export interface WorkoutLoggerSheetProps {
   routines: Routine[];
   initialRoutine: Routine | null;
   onSave: (input: LogWorkoutInput) => Promise<void>;
-}
-
-function mapRoutineExercises(routine: Routine | null): CompletedExerciseItem[] {
-  if (!routine) return [];
-  return routine.exercises.map((ex) => ({
-    name: ex.name,
-    sets: ex.sets,
-    reps: ex.reps,
-    weight: ex.weight ?? null,
-    completed: true,
-  }));
 }
 
 export function WorkoutLoggerSheet({
@@ -34,7 +22,6 @@ export function WorkoutLoggerSheet({
   const [routineName, setRoutineName] = useState('Entrenamiento libre');
   const [logDate, setLogDate] = useState(toLocalDateString());
   const [durationMinutes, setDurationMinutes] = useState('45');
-  const [exercises, setExercises] = useState<CompletedExerciseItem[]>([]);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,12 +36,10 @@ export function WorkoutLoggerSheet({
       setSelectedRoutineId(initialRoutine.id);
       setRoutineName(initialRoutine.name);
       setDurationMinutes(String(initialRoutine.estimated_minutes || 45));
-      setExercises(mapRoutineExercises(initialRoutine));
     } else {
       setSelectedRoutineId('custom');
       setRoutineName('Entrenamiento libre');
       setDurationMinutes('40');
-      setExercises([]);
     }
   }, [open, initialRoutine]);
 
@@ -63,23 +48,13 @@ export function WorkoutLoggerSheet({
     if (value === 'custom') {
       setRoutineName('Entrenamiento libre');
       setDurationMinutes('40');
-      setExercises([]);
       return;
     }
     const found = routines.find((r) => r.id === value) ?? null;
     if (found) {
       setRoutineName(found.name);
       setDurationMinutes(String(found.estimated_minutes || 45));
-      setExercises(mapRoutineExercises(found));
     }
-  };
-
-  const toggleExercise = (index: number) => {
-    setExercises((prev) =>
-      prev.map((ex, idx) =>
-        idx === index ? { ...ex, completed: !ex.completed } : ex
-      )
-    );
   };
 
   const handleSubmit = async () => {
@@ -96,7 +71,6 @@ export function WorkoutLoggerSheet({
         routine_id: selectedRoutineId === 'custom' ? null : selectedRoutineId,
         routine_name: routineName.trim(),
         duration_minutes: Math.max(1, Number(durationMinutes) || 30),
-        exercises_completed: exercises,
         notes: notes.trim() || null,
       });
       onClose();
@@ -112,7 +86,7 @@ export function WorkoutLoggerSheet({
       open={open}
       onClose={onClose}
       title="Registrar entrenamiento"
-      description="Marca los ejercicios completados y guarda la sesión."
+      description="Guarda la duración y fecha de tu sesión."
       footer={
         <div className="flex items-center gap-2">
           <Button
@@ -137,7 +111,6 @@ export function WorkoutLoggerSheet({
       }
     >
       <div className="space-y-4">
-        {/* Routine selector */}
         <div className="space-y-1.5">
           <label htmlFor="logger-routine" className="block text-sm font-medium text-ink">
             Rutina o sesión
@@ -146,7 +119,7 @@ export function WorkoutLoggerSheet({
             id="logger-routine"
             value={selectedRoutineId}
             onChange={(e) => handleSelectRoutine(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-surface border border-hairline text-sm text-ink focus:outline-none focus:border-ink"
+            className="w-full min-h-[46px] px-3.5 rounded-xl bg-surface border border-hairline text-base text-ink focus:outline-none focus:border-ink"
           >
             <option value="custom">Sesión libre</option>
             {routines.map((r) => (
@@ -186,58 +159,9 @@ export function WorkoutLoggerSheet({
           />
         </div>
 
-        {/* Exercise checkoff (optional when routine has exercises) */}
-        {exercises.length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-ink">Ejercicios</p>
-              <span className="text-xs text-stone font-mono tabular-nums">
-                {exercises.filter((e) => e.completed).length}/{exercises.length}
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-hairline divide-y divide-hairline overflow-hidden">
-              {exercises.map((ex, idx) => (
-                <button
-                  key={`${ex.name}-${idx}`}
-                  type="button"
-                  onClick={() => toggleExercise(idx)}
-                  className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-subtle/50 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p
-                      className={[
-                        'text-sm font-medium truncate',
-                        ex.completed ? 'text-ink' : 'text-stone line-through',
-                      ].join(' ')}
-                    >
-                      {ex.name}
-                    </p>
-                    <p className="text-xs text-stone font-mono tabular-nums">
-                      {ex.sets} × {ex.reps}
-                      {ex.weight ? ` · ${ex.weight} kg` : ''}
-                    </p>
-                  </div>
-
-                  <span
-                    className={[
-                      'w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors',
-                      ex.completed
-                        ? 'bg-terracotta border-terracotta text-white'
-                        : 'bg-surface border-hairline text-transparent',
-                    ].join(' ')}
-                  >
-                    <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         <Input
           label="Notas (opcional)"
-          placeholder="Sensaciones, PRs o ajustes"
+          placeholder="Sensaciones o comentarios"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />

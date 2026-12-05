@@ -1,12 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readCache, writeCache } from '../lib/cache';
 import { insforge } from '../lib/insforge';
-import type {
-  CompletedExerciseItem,
-  ExerciseItem,
-  Routine,
-  WeeklyPlan,
-  WorkoutLog,
-} from '../types/database';
+import type { Routine, WeeklyPlan, WorkoutLog } from '../types/database';
 
 export interface StreakStats {
   currentStreak: number;
@@ -26,11 +21,8 @@ export interface WeeklyCompliance {
 
 export interface RoutineInput {
   name: string;
-  description?: string | null;
-  category?: string | null;
   estimated_minutes: number;
   video_url?: string | null;
-  exercises?: ExerciseItem[];
 }
 
 export interface LogWorkoutInput {
@@ -38,9 +30,16 @@ export interface LogWorkoutInput {
   routine_id: string | null;
   routine_name: string;
   duration_minutes: number;
-  exercises_completed: CompletedExerciseItem[];
   notes?: string | null;
 }
+
+interface TrainingCachePayload {
+  routines: Routine[];
+  weeklyPlan: WeeklyPlan[];
+  workoutLogs: WorkoutLog[];
+}
+
+const TRAINING_CACHE_KEY = 'training';
 
 export function toLocalDateString(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -86,8 +85,6 @@ export function computeStreakStats(
 
   const completedToday = loggedDates.has(todayStr);
 
-  // Current streak: include today if logged; otherwise start checking from yesterday
-  // so an active streak isn't broken before today's session is logged.
   let currentStreak = 0;
   let cursor = completedToday ? todayStr : addDays(todayStr, -1);
 
@@ -102,7 +99,6 @@ export function computeStreakStats(
     }
   }
 
-  // Best streak across all recorded history
   let bestStreak = currentStreak;
   if (loggedDates.size > 0) {
     const sortedDates = Array.from(loggedDates).sort();
@@ -110,7 +106,6 @@ export function computeStreakStats(
     let running = 0;
     let scan = earliest;
 
-    // Guard against unbounded loops if an invalid future/past date exists
     for (let i = 0; i < 1825 && scan <= todayStr; i++) {
       if (loggedDates.has(scan)) {
         running += 1;
@@ -165,28 +160,49 @@ export function computeWeeklyCompliance(
 }
 
 export function useTraining(weeklyWorkoutGoal = 4) {
-  const [routines, setRoutines] = useState<Routine[]>([]);
-  const [weeklyPlan, setWeeklyPlan] = useState<WeeklyPlan[]>([]);
-  const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cached = readCache<TrainingCachePayload>(TRAINING_CACHE_KEY);
+  const [routines, setRoutines] = useState<Routine[]>(() => cached?.routines ?? []);
+  const [weeklyPlan, setWeeklyPlan] = useState<WeeklyPlan[]>(() => cached?.weeklyPlan ?? []);
+  const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>(() => cached?.workoutLogs ?? []);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const stateRef = useRef<TrainingCachePayload>({
+    routines,
+    weeklyPlan,
+    workoutLogs,
+  });
+  useEffect(() => {
+    stateRef.current = { routines, weeklyPlan, workoutLogs };
+  }, [routines, weeklyPlan, workoutLogs]);
+
+  const persist = useCallback((patch: Partial<TrainingCachePayload>) => {
+    const next: TrainingCachePayload = {
+      ...stateRef.current,
+      ...patch,
+    };
+    stateRef.current = next;
+    writeCache(TRAINING_CACHE_KEY, next);
+  }, []);
+
+  const fetchAll = useCallback(async (showLoading = false) => {
+    if (showLoading) setLoading(true);
     setError(null);
     try {
+      const oneYearAgo = addDays(toLocalDateString(), -365);
       const [routinesRes, planRes, logsRes] = await Promise.all([
         insforge.database
           .from('routines')
-          .select('*')
+          .select('id,name,description,category,estimated_minutes,video_url,exercises,created_at,updated_at')
           .order('created_at', { ascending: true }),
         insforge.database
           .from('weekly_plan')
-          .select('*')
+          .select('id,day_of_week,routine_id,is_rest_day,notes')
           .order('day_of_week', { ascending: true }),
         insforge.database
           .from('workout_logs')
-          .select('*')
+          .select('id,log_date,routine_id,routine_name,duration_minutes,exercises_completed,notes,completed_at')
+          .gte('log_date', oneYearAgo)
           .order('log_date', { ascending: false })
           .order('completed_at', { ascending: false }),
       ]);
@@ -195,9 +211,14 @@ export function useTraining(weeklyWorkoutGoal = 4) {
       if (planRes.error) throw planRes.error;
       if (logsRes.error) throw logsRes.error;
 
-      setRoutines((routinesRes.data as Routine[]) ?? []);
-      setWeeklyPlan((planRes.data as WeeklyPlan[]) ?? []);
-      setWorkoutLogs((logsRes.data as WorkoutLog[]) ?? []);
+      const nextRoutines = (routinesRes.data as Routine[]) ?? [];
+      const nextPlan = (planRes.data as WeeklyPlan[]) ?? [];
+      const nextLogs = (logsRes.data as WorkoutLog[]) ?? [];
+
+      setRoutines(nextRoutines);
+      setWeeklyPlan(nextPlan);
+      setWorkoutLogs(nextLogs);
+      persist({ routines: nextRoutines, weeklyPlan: nextPlan, workoutLogs: nextLogs });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'No se pudieron cargar los datos de entrenamiento.';
@@ -205,20 +226,21 @@ export function useTraining(weeklyWorkoutGoal = 4) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [persist]);
 
   useEffect(() => {
-    void fetchAll();
+    void fetchAll(!cached);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchAll]);
 
   const createRoutine = useCallback(async (input: RoutineInput): Promise<Routine> => {
     const payload = {
       name: input.name.trim(),
-      description: input.description?.trim() || null,
-      category: input.category?.trim() || null,
+      description: null,
+      category: null,
       estimated_minutes: Math.max(1, Math.round(input.estimated_minutes || 45)),
       video_url: input.video_url?.trim() || null,
-      exercises: input.exercises ?? [],
+      exercises: [],
     };
 
     const { data, error: insertError } = await insforge.database
@@ -229,9 +251,11 @@ export function useTraining(weeklyWorkoutGoal = 4) {
 
     if (insertError) throw insertError;
     const created = data as Routine;
-    setRoutines((prev) => [...prev, created]);
+    const next = [...stateRef.current.routines, created];
+    setRoutines(next);
+    persist({ routines: next });
     return created;
-  }, []);
+  }, [persist]);
 
   const updateRoutine = useCallback(
     async (id: string, input: Partial<RoutineInput>): Promise<Routine> => {
@@ -239,14 +263,10 @@ export function useTraining(weeklyWorkoutGoal = 4) {
         updated_at: new Date().toISOString(),
       };
       if (input.name !== undefined) payload.name = input.name.trim();
-      if (input.description !== undefined)
-        payload.description = input.description?.trim() || null;
-      if (input.category !== undefined) payload.category = input.category?.trim() || null;
       if (input.estimated_minutes !== undefined)
         payload.estimated_minutes = Math.max(1, Math.round(input.estimated_minutes));
       if (input.video_url !== undefined)
         payload.video_url = input.video_url?.trim() || null;
-      if (input.exercises !== undefined) payload.exercises = input.exercises;
 
       const { data, error: updateError } = await insforge.database
         .from('routines')
@@ -257,24 +277,40 @@ export function useTraining(weeklyWorkoutGoal = 4) {
 
       if (updateError) throw updateError;
       const updated = data as Routine;
-      setRoutines((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      const next = stateRef.current.routines.map((r) => (r.id === id ? updated : r));
+      setRoutines(next);
+      persist({ routines: next });
       return updated;
     },
-    []
+    [persist]
   );
 
   const deleteRoutine = useCallback(async (id: string): Promise<void> => {
-    const { error: delError } = await insforge.database
-      .from('routines')
-      .delete()
-      .eq('id', id);
-
-    if (delError) throw delError;
-    setRoutines((prev) => prev.filter((r) => r.id !== id));
-    setWeeklyPlan((prev) =>
-      prev.map((day) => (day.routine_id === id ? { ...day, routine_id: null } : day))
+    const prevRoutines = stateRef.current.routines;
+    const prevPlan = stateRef.current.weeklyPlan;
+    const nextRoutines = prevRoutines.filter((r) => r.id !== id);
+    const nextPlan = prevPlan.map((day) =>
+      day.routine_id === id ? { ...day, routine_id: null } : day
     );
-  }, []);
+
+    setRoutines(nextRoutines);
+    setWeeklyPlan(nextPlan);
+    persist({ routines: nextRoutines, weeklyPlan: nextPlan });
+
+    try {
+      const { error: delError } = await insforge.database
+        .from('routines')
+        .delete()
+        .eq('id', id);
+
+      if (delError) throw delError;
+    } catch (err) {
+      setRoutines(prevRoutines);
+      setWeeklyPlan(prevPlan);
+      persist({ routines: prevRoutines, weeklyPlan: prevPlan });
+      throw err;
+    }
+  }, [persist]);
 
   const updateWeeklyPlanDay = useCallback(
     async (
@@ -287,22 +323,38 @@ export function useTraining(weeklyWorkoutGoal = 4) {
         notes: patch.notes?.trim() || null,
       };
 
-      const existing = weeklyPlan.find((d) => d.day_of_week === dayOfWeek);
+      const prevPlan = stateRef.current.weeklyPlan;
+      const existing = prevPlan.find((d) => d.day_of_week === dayOfWeek);
 
       if (existing) {
-        const { data, error: updError } = await insforge.database
-          .from('weekly_plan')
-          .update(payload)
-          .eq('day_of_week', dayOfWeek)
-          .select()
-          .single();
-
-        if (updError) throw updError;
-        const updated = data as WeeklyPlan;
-        setWeeklyPlan((prev) =>
-          prev.map((d) => (d.day_of_week === dayOfWeek ? updated : d))
+        const optimistic: WeeklyPlan = { ...existing, ...payload };
+        const nextOptimistic = prevPlan.map((d) =>
+          d.day_of_week === dayOfWeek ? optimistic : d
         );
-        return updated;
+        setWeeklyPlan(nextOptimistic);
+        persist({ weeklyPlan: nextOptimistic });
+
+        try {
+          const { data, error: updError } = await insforge.database
+            .from('weekly_plan')
+            .update(payload)
+            .eq('day_of_week', dayOfWeek)
+            .select()
+            .single();
+
+          if (updError) throw updError;
+          const updated = data as WeeklyPlan;
+          const next = stateRef.current.weeklyPlan.map((d) =>
+            d.day_of_week === dayOfWeek ? updated : d
+          );
+          setWeeklyPlan(next);
+          persist({ weeklyPlan: next });
+          return updated;
+        } catch (err) {
+          setWeeklyPlan(prevPlan);
+          persist({ weeklyPlan: prevPlan });
+          throw err;
+        }
       }
 
       const { data, error: insError } = await insforge.database
@@ -313,12 +365,14 @@ export function useTraining(weeklyWorkoutGoal = 4) {
 
       if (insError) throw insError;
       const inserted = data as WeeklyPlan;
-      setWeeklyPlan((prev) =>
-        [...prev, inserted].sort((a, b) => a.day_of_week - b.day_of_week)
+      const next = [...stateRef.current.weeklyPlan, inserted].sort(
+        (a, b) => a.day_of_week - b.day_of_week
       );
+      setWeeklyPlan(next);
+      persist({ weeklyPlan: next });
       return inserted;
     },
-    [weeklyPlan]
+    [persist]
   );
 
   const logWorkout = useCallback(async (input: LogWorkoutInput): Promise<WorkoutLog> => {
@@ -327,7 +381,7 @@ export function useTraining(weeklyWorkoutGoal = 4) {
       routine_id: input.routine_id,
       routine_name: input.routine_name.trim() || 'Entrenamiento libre',
       duration_minutes: Math.max(1, Math.round(input.duration_minutes || 30)),
-      exercises_completed: input.exercises_completed,
+      exercises_completed: [],
       notes: input.notes?.trim() || null,
     };
 
@@ -339,21 +393,33 @@ export function useTraining(weeklyWorkoutGoal = 4) {
 
     if (insError) throw insError;
     const created = data as WorkoutLog;
-    setWorkoutLogs((prev) =>
-      [created, ...prev].sort((a, b) => b.log_date.localeCompare(a.log_date))
+    const next = [created, ...stateRef.current.workoutLogs].sort((a, b) =>
+      b.log_date.localeCompare(a.log_date)
     );
+    setWorkoutLogs(next);
+    persist({ workoutLogs: next });
     return created;
-  }, []);
+  }, [persist]);
 
   const deleteWorkoutLog = useCallback(async (id: string): Promise<void> => {
-    const { error: delError } = await insforge.database
-      .from('workout_logs')
-      .delete()
-      .eq('id', id);
+    const prev = stateRef.current.workoutLogs;
+    const next = prev.filter((l) => l.id !== id);
+    setWorkoutLogs(next);
+    persist({ workoutLogs: next });
 
-    if (delError) throw delError;
-    setWorkoutLogs((prev) => prev.filter((l) => l.id !== id));
-  }, []);
+    try {
+      const { error: delError } = await insforge.database
+        .from('workout_logs')
+        .delete()
+        .eq('id', id);
+
+      if (delError) throw delError;
+    } catch (err) {
+      setWorkoutLogs(prev);
+      persist({ workoutLogs: prev });
+      throw err;
+    }
+  }, [persist]);
 
   const streakStats = useMemo(
     () => computeStreakStats(workoutLogs, weeklyPlan),
@@ -373,7 +439,7 @@ export function useTraining(weeklyWorkoutGoal = 4) {
     weeklyCompliance,
     loading,
     error,
-    refresh: fetchAll,
+    refresh: () => fetchAll(true),
     createRoutine,
     updateRoutine,
     deleteRoutine,

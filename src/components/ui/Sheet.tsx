@@ -48,13 +48,13 @@ export function Sheet({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/65 transition-opacity"
+        className="fixed inset-0 bg-black/65 backdrop-blur-[2px] animate-fade-in"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Sheet container */}
-      <div className="relative z-10 w-full max-w-md bg-surface rounded-t-sheet shadow-sheet flex flex-col max-h-[90dvh] pb-safe">
+      <div className="relative z-10 w-full max-w-md bg-surface rounded-t-sheet shadow-sheet flex flex-col max-h-[90dvh] pb-safe animate-sheet-up">
         {/* Drag indicator */}
         <div className="flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
           <div className="h-1 w-9 rounded-full bg-hairline" />

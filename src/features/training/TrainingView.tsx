@@ -1,28 +1,26 @@
 import { useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { Button, Tabs } from '../../components/ui';
-import { useTraining, type RoutineInput } from '../../hooks/useTraining';
+import { type RoutineInput, type useTraining } from '../../hooks/useTraining';
 import type { Routine } from '../../types/database';
 import { ComplianceCalendar } from './ComplianceCalendar';
 import { RoutineFormSheet } from './RoutineFormSheet';
 import { RoutineList } from './RoutineList';
 import { StreakBanner } from './StreakBanner';
-import { TodayWorkoutCard } from './TodayWorkoutCard';
 import { WeeklyPlanner } from './WeeklyPlanner';
 import { WorkoutLoggerSheet } from './WorkoutLoggerSheet';
 
 type TrainingSubTab = 'plan' | 'rutinas' | 'historial';
 
 export interface TrainingViewProps {
-  weeklyWorkoutGoal?: number;
+  training: ReturnType<typeof useTraining>;
 }
 
-export function TrainingView({ weeklyWorkoutGoal = 4 }: TrainingViewProps) {
+export function TrainingView({ training }: TrainingViewProps) {
   const {
     routines,
     weeklyPlan,
     workoutLogs,
-    streakStats,
     weeklyCompliance,
     loading,
     error,
@@ -33,7 +31,7 @@ export function TrainingView({ weeklyWorkoutGoal = 4 }: TrainingViewProps) {
     updateWeeklyPlanDay,
     logWorkout,
     deleteWorkoutLog,
-  } = useTraining(weeklyWorkoutGoal);
+  } = training;
 
   const [activeSubTab, setActiveSubTab] = useState<TrainingSubTab>('plan');
   const [routineSheetOpen, setRoutineSheetOpen] = useState(false);
@@ -65,8 +63,8 @@ export function TrainingView({ weeklyWorkoutGoal = 4 }: TrainingViewProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-end justify-between gap-3">
+    <div className="space-y-5">
+      <header className="flex items-center justify-between gap-3">
         <h1 className="font-sans font-semibold text-2xl tracking-[-0.02em] text-ink leading-none">
           Entreno
         </h1>
@@ -99,23 +97,13 @@ export function TrainingView({ weeklyWorkoutGoal = 4 }: TrainingViewProps) {
 
       {loading && routines.length === 0 && workoutLogs.length === 0 ? (
         <div className="space-y-4 animate-pulse">
-          <div className="h-32 rounded-card bg-subtle" />
-          <div className="h-28 rounded-card bg-subtle" />
+          <div className="h-14 rounded-card bg-subtle" />
           <div className="h-11 rounded-xl bg-subtle" />
+          <div className="h-64 rounded-card bg-subtle" />
         </div>
       ) : (
         <>
-          <StreakBanner
-            streakStats={streakStats}
-            weeklyCompliance={weeklyCompliance}
-          />
-
-          <TodayWorkoutCard
-            weeklyPlan={weeklyPlan}
-            routines={routines}
-            workoutLogs={workoutLogs}
-            onStartLog={handleStartLog}
-          />
+          <StreakBanner weeklyCompliance={weeklyCompliance} />
 
           <Tabs<TrainingSubTab>
             value={activeSubTab}

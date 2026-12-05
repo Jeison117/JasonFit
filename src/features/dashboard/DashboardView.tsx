@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { AppTab } from '../../components/layout/AppShell';
 import { Button, ProgressBar } from '../../components/ui';
+import { getDayOfWeekIndex, toLocalDateString } from '../../hooks/useTraining';
 import type {
   FoodLog,
   Routine,
@@ -21,8 +22,6 @@ import { StreakContributionGrid } from './StreakContributionGrid';
 export interface DashboardStreakSummary {
   currentStreak: number;
   bestStreak: number;
-  weeklyCompleted: number;
-  weeklyPlanned: number;
 }
 
 export interface DashboardViewProps {
@@ -30,24 +29,12 @@ export interface DashboardViewProps {
   routines: Routine[];
   weeklyPlan: WeeklyPlan[];
   workoutLogs: WorkoutLog[];
-  foodLogs: FoodLog[];
+  todayFoodLogs: FoodLog[];
   streak: DashboardStreakSummary;
   loading?: boolean;
   onNavigate: (tab: AppTab) => void;
   onQuickAddFood: () => void;
-}
-
-function getTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getTodayDayOfWeek(): number {
-  // 0 = Lunes .. 6 = Domingo
-  return (new Date().getDay() + 6) % 7;
+  onStartWorkoutLog: (routine: Routine | null) => void;
 }
 
 export function DashboardView({
@@ -55,14 +42,15 @@ export function DashboardView({
   routines,
   weeklyPlan,
   workoutLogs,
-  foodLogs,
+  todayFoodLogs,
   streak,
   loading = false,
   onNavigate,
   onQuickAddFood,
+  onStartWorkoutLog,
 }: DashboardViewProps) {
-  const todayIso = getTodayIso();
-  const todayDow = getTodayDayOfWeek();
+  const todayIso = toLocalDateString();
+  const todayDow = getDayOfWeekIndex(todayIso);
 
   const todayPlan = weeklyPlan.find((p) => p.day_of_week === todayDow);
   const todayRoutine = todayPlan?.routine_id
@@ -75,7 +63,7 @@ export function DashboardView({
   const carbsGoal = settings?.daily_carbs_goal ?? 220;
   const fatGoal = settings?.daily_fat_goal ?? 70;
 
-  const totals = foodLogs.reduce(
+  const totals = todayFoodLogs.reduce(
     (acc, item) => ({
       calories: acc.calories + Number(item.calories || 0),
       protein: acc.protein + Number(item.protein || 0),
@@ -85,37 +73,38 @@ export function DashboardView({
     { calories: 0, protein: 0, carbs: 0, fat: 0 }
   );
 
-  const remainingCalories = Math.max(0, Math.round(calGoal - totals.calories));
+  const diffCalories = Math.round(calGoal - totals.calories);
+  const isOverCalories = diffCalories < 0;
 
   return (
-    <div className="space-y-6">
-      {/* Streak & GitHub-style monthly contribution grid */}
-      <section className="rounded-card border border-hairline bg-surface divide-y divide-hairline">
-        <div className="flex items-center justify-between px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <Flame className="h-5 w-5 text-terracotta shrink-0" strokeWidth={1.75} />
-            <div>
+    <div className="space-y-5">
+      {/* Streak & compact GitHub-style current month grid */}
+      <section className="rounded-card border border-hairline bg-surface px-4 py-3.5">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0 space-y-2">
+            <div className="flex items-center gap-2">
+              <Flame className="h-4 w-4 text-terracotta shrink-0" strokeWidth={1.75} />
               <p className="text-sm font-medium text-ink">Racha actual</p>
-              <p className="text-xs text-stone">
-                Mejor racha:{' '}
-                <span className="font-mono tabular-nums text-ink">
-                  {streak.bestStreak}
-                </span>{' '}
-                {streak.bestStreak === 1 ? 'día' : 'días'}
-              </p>
             </div>
-          </div>
-          <div className="text-right">
-            <span className="font-mono tabular-nums text-2xl font-semibold text-ink">
-              {streak.currentStreak}
-            </span>
-            <span className="ml-1 text-xs text-stone">
-              {streak.currentStreak === 1 ? 'día' : 'días'}
-            </span>
-          </div>
-        </div>
 
-        <div className="px-4 py-3.5">
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono tabular-nums text-2xl font-semibold text-ink leading-none">
+                {streak.currentStreak}
+              </span>
+              <span className="text-xs text-stone">
+                {streak.currentStreak === 1 ? 'día' : 'días'}
+              </span>
+            </div>
+
+            <p className="text-xs text-stone">
+              Mejor:{' '}
+              <span className="font-mono tabular-nums text-ink">
+                {streak.bestStreak}
+              </span>{' '}
+              {streak.bestStreak === 1 ? 'día' : 'días'}
+            </p>
+          </div>
+
           <StreakContributionGrid
             workoutLogs={workoutLogs}
             weeklyPlan={weeklyPlan}
@@ -202,7 +191,7 @@ export function DashboardView({
                     href={todayRoutine.video_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+                    className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
                   >
                     <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                     <span>Ir al entrenamiento</span>
@@ -211,7 +200,7 @@ export function DashboardView({
                 <Button
                   variant={todayRoutine.video_url ? 'secondary' : 'accent'}
                   fullWidth={!todayRoutine.video_url}
-                  onClick={() => onNavigate('entreno')}
+                  onClick={() => onStartWorkoutLog(todayRoutine)}
                 >
                   {todayRoutine.video_url ? 'Registrar' : 'Iniciar entreno'}
                 </Button>
@@ -256,7 +245,7 @@ export function DashboardView({
               type="button"
               aria-label="Registrar comida"
               onClick={onQuickAddFood}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-terracotta text-white hover:opacity-90 transition-opacity"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-terracotta text-white hover:opacity-90 active:scale-[0.96] transition-all"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -274,9 +263,14 @@ export function DashboardView({
               </span>
             </div>
             <span className="text-xs text-stone">
-              Restantes:{' '}
-              <span className="font-mono tabular-nums font-medium text-ink">
-                {remainingCalories} kcal
+              {isOverCalories ? 'Excedido:' : 'Restantes:'}{' '}
+              <span
+                className={[
+                  'font-mono tabular-nums font-medium',
+                  isOverCalories ? 'text-danger' : 'text-ink',
+                ].join(' ')}
+              >
+                {Math.abs(diffCalories)} kcal
               </span>
             </span>
           </div>
@@ -284,7 +278,7 @@ export function DashboardView({
           <ProgressBar
             value={totals.calories}
             max={calGoal}
-            tone="terracotta"
+            tone={isOverCalories ? 'danger' : 'terracotta'}
           />
 
           <div className="grid grid-cols-3 gap-3 pt-1">

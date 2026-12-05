@@ -8,14 +8,6 @@ export const WEEK_DAYS: { dayOfWeek: number; label: string; short: string }[] = 
   { dayOfWeek: 6, label: 'Domingo', short: 'D' },
 ];
 
-export const ROUTINE_CATEGORIES = [
-  'Fuerza',
-  'Hipertrofia',
-  'Cardio',
-  'Movilidad',
-  'Full Body',
-] as const;
-
 export const MONTH_NAMES_ES = [
   'Enero',
   'Febrero',

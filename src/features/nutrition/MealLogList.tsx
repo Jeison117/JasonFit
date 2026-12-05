@@ -62,6 +62,8 @@ export function MealLogList({
                     <img
                       src={entry.image_url}
                       alt={entry.name}
+                      loading="lazy"
+                      decoding="async"
                       className="h-10 w-10 shrink-0 rounded-lg object-cover border border-hairline"
                     />
                   ) : (

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Plus } from 'lucide-react';
 import { Button, Tabs } from '../../components/ui';
 import {
   getTodayISO,
-  useNutrition,
   type IngredientInput,
   type RecipeIngredientDraft,
   type RecipeInput,
+  type useNutrition,
 } from '../../hooks/useNutrition';
 import type {
   EntryType,
@@ -15,7 +15,7 @@ import type {
   Recipe,
   UserSettings,
 } from '../../types/database';
-import { formatSpanishDate } from './constants';
+import { formatSpanishDate, getSuggestedMealType } from './constants';
 import { DailyCaloriesSummary } from './DailyCaloriesSummary';
 import { IngredientFormSheet } from './IngredientFormSheet';
 import { IngredientList } from './IngredientList';
@@ -28,9 +28,10 @@ type NutritionSection = 'registro' | 'alimentos' | 'recetas';
 
 export interface NutritionViewProps {
   settings?: UserSettings | null;
+  nutrition: ReturnType<typeof useNutrition>;
 }
 
-export function NutritionView({ settings = null }: NutritionViewProps) {
+export function NutritionView({ settings = null, nutrition }: NutritionViewProps) {
   const {
     selectedDate,
     setSelectedDate,
@@ -42,6 +43,7 @@ export function NutritionView({ settings = null }: NutritionViewProps) {
     recipeIngredients,
     dailyTotals,
     loading,
+    logsLoading,
     saving,
     error,
     logIngredient,
@@ -54,7 +56,7 @@ export function NutritionView({ settings = null }: NutritionViewProps) {
     createRecipe,
     updateRecipe,
     deleteRecipe,
-  } = useNutrition();
+  } = nutrition;
 
   const [section, setSection] = useState<NutritionSection>('registro');
 
@@ -134,15 +136,15 @@ export function NutritionView({ settings = null }: NutritionViewProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-sans text-3xl font-semibold leading-tight tracking-[-0.02em] text-ink">
+        <h1 className="font-sans text-2xl font-semibold leading-none tracking-[-0.02em] text-ink">
           Nutrición
         </h1>
         <Button
           variant="accent"
           size="sm"
-          onClick={() => openQuickAddForMeal('desayuno')}
+          onClick={() => openQuickAddForMeal(getSuggestedMealType())}
           leftIcon={<Plus className="h-4 w-4" strokeWidth={1.75} />}
         >
           Registrar
@@ -212,14 +214,22 @@ export function NutritionView({ settings = null }: NutritionViewProps) {
               Cargando registro del día…
             </div>
           ) : (
-            <MealLogList
-              logs={foodLogs}
-              onAddForMeal={openQuickAddForMeal}
-              onDeleteLog={(id) => {
-                void deleteFoodLog(id);
-              }}
-              busy={saving}
-            />
+            <div className="relative space-y-3">
+              {logsLoading && (
+                <div className="flex items-center justify-center gap-1.5 text-xs text-stone">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Actualizando día…</span>
+                </div>
+              )}
+              <MealLogList
+                logs={foodLogs}
+                onAddForMeal={openQuickAddForMeal}
+                onDeleteLog={(id) => {
+                  void deleteFoodLog(id);
+                }}
+                busy={saving}
+              />
+            </div>
           )}
         </div>
       )}

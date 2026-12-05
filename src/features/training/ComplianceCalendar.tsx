@@ -137,6 +137,7 @@ export function ComplianceCalendar({
             const isRest = plan?.is_rest_day ?? false;
             const isPlannedWorkout = !isRest && Boolean(plan?.routine_id);
             const isToday = cell.dateStr === todayStr;
+            const isPastMissed = !isCompleted && !isRest && cell.dateStr < todayStr;
 
             return (
               <div
@@ -144,17 +145,19 @@ export function ComplianceCalendar({
                 className={[
                   'h-10 rounded-lg flex flex-col items-center justify-center relative font-mono tabular-nums text-xs transition-colors',
                   isCompleted
-                    ? 'bg-terracotta text-white font-semibold'
+                    ? 'bg-[#39D353] text-[#052E16] font-semibold'
                     : isRest
-                      ? 'bg-subtle text-stone'
-                      : 'bg-surface text-ink',
+                      ? 'bg-[#050506] border border-[#242429] text-stone'
+                      : isPastMissed
+                        ? 'bg-[#EF4444]/15 border border-[#EF4444]/50 text-[#FCA5A5]'
+                        : 'bg-surface text-ink',
                   isToday && !isCompleted ? 'ring-1 ring-ink font-semibold' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
               >
                 <span>{cell.day}</span>
-                {!isCompleted && isPlannedWorkout && (
+                {!isCompleted && isPlannedWorkout && !isPastMissed && (
                   <span
                     className="w-1 h-1 rounded-full bg-terracotta mt-0.5"
                     aria-hidden="true"
@@ -168,15 +171,15 @@ export function ComplianceCalendar({
         {/* Legend */}
         <div className="pt-2 border-t border-hairline flex flex-wrap items-center gap-4 text-xs text-stone">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-terracotta" aria-hidden="true" />
-            Completado
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#39D353]" aria-hidden="true" />
+            Entrenado
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-terracotta" aria-hidden="true" />
-            Planificado
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444]/50" aria-hidden="true" />
+            Falta
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-subtle border border-hairline" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#050506] border border-[#242429]" aria-hidden="true" />
             Descanso
           </span>
         </div>
@@ -200,8 +203,6 @@ export function ComplianceCalendar({
         ) : (
           <div className="rounded-card bg-surface border border-hairline divide-y divide-hairline overflow-hidden">
             {workoutLogs.slice(0, 20).map((log) => {
-              const completedCount = log.exercises_completed.filter((e) => e.completed).length;
-              const totalEx = log.exercises_completed.length;
               const isConfirming = confirmDeleteId === log.id;
 
               return (
@@ -222,11 +223,6 @@ export function ComplianceCalendar({
                           <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
                           {log.duration_minutes} min
                         </span>
-                        {totalEx > 0 && (
-                          <span>
-                            {completedCount}/{totalEx} ejercicios
-                          </span>
-                        )}
                       </div>
                       {log.notes && (
                         <p className="mt-1 text-xs text-stone">{log.notes}</p>

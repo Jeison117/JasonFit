@@ -42,7 +42,7 @@ export function Input({
               : 'border-hairline focus:border-ink',
             'focus:outline-none disabled:bg-subtle disabled:text-stone disabled:cursor-not-allowed',
             numeric ? 'font-mono tabular-nums' : 'font-sans',
-            unit ? 'pr-12' : '',
+            unit ? (unit.length <= 2 ? 'pr-8' : 'pr-12') : '',
             className,
           ]
             .filter(Boolean)

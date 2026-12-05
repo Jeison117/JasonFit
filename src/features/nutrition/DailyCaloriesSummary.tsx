@@ -61,7 +61,7 @@ export function DailyCaloriesSummary({
         <ProgressBar
           value={totals.calories}
           max={caloriesGoal}
-          tone={isOver ? 'terracotta' : 'terracotta'}
+          tone={isOver ? 'danger' : 'terracotta'}
           size="md"
         />
       </div>

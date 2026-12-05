@@ -91,14 +91,14 @@ export function QuickAddFoodSheet({
     setQuickProtein('0');
     setQuickCarbs('0');
     setQuickFat('0');
+    // Only reset form state when the sheet opens or its target context changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     open,
     defaultMealType,
     initialMode,
-    preselectedIngredient,
-    preselectedRecipe,
-    ingredients,
-    recipes,
+    preselectedIngredient?.id,
+    preselectedRecipe?.id,
   ]);
 
   const filteredIngredients = useMemo(() => {

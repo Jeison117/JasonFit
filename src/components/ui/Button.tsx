@@ -52,7 +52,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       className={[
-        'inline-flex items-center justify-center font-sans font-medium transition-colors duration-150 select-none',
+        'inline-flex items-center justify-center font-sans font-medium transition-all duration-150 select-none active:scale-[0.98]',
         'disabled:cursor-not-allowed',
         variantClasses[variant],
         sizeClasses[size],

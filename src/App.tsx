@@ -1,14 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AppShell, type AppTab } from './components/layout/AppShell';
 import { DashboardView } from './features/dashboard/DashboardView';
-import { NutritionView, QuickAddFoodSheet, useNutrition } from './features/nutrition';
+import {
+  NutritionView,
+  QuickAddFoodSheet,
+  useNutrition,
+} from './features/nutrition';
+import { getSuggestedMealType } from './features/nutrition/constants';
 import { SettingsView } from './features/settings/SettingsView';
-import { TrainingView, useTraining } from './features/training';
+import {
+  TrainingView,
+  WorkoutLoggerSheet,
+  useTraining,
+} from './features/training';
 import { useSettings } from './hooks/useSettings';
+import type { Routine } from './types/database';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('hoy');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [homeLoggerOpen, setHomeLoggerOpen] = useState(false);
+  const [homeLoggerRoutine, setHomeLoggerRoutine] = useState<Routine | null>(null);
 
   const {
     settings,
@@ -21,15 +33,10 @@ export function App() {
   const training = useTraining(settings?.weekly_workout_goal ?? 4);
   const nutrition = useNutrition();
 
-  const refreshTraining = training.refresh;
-  const refreshNutrition = nutrition.refresh;
-
-  useEffect(() => {
-    if (activeTab === 'hoy') {
-      void refreshTraining();
-      void refreshNutrition();
-    }
-  }, [activeTab, refreshTraining, refreshNutrition]);
+  const handleOpenHomeWorkoutLog = (routine: Routine | null) => {
+    setHomeLoggerRoutine(routine);
+    setHomeLoggerOpen(true);
+  };
 
   return (
     <AppShell activeTab={activeTab} onTabChange={setActiveTab}>
@@ -40,23 +47,22 @@ export function App() {
             routines={training.routines}
             weeklyPlan={training.weeklyPlan}
             workoutLogs={training.workoutLogs}
-            foodLogs={nutrition.foodLogs}
+            todayFoodLogs={nutrition.todayFoodLogs}
             streak={{
               currentStreak: training.streakStats.currentStreak,
               bestStreak: training.streakStats.bestStreak,
-              weeklyCompleted: training.weeklyCompliance.completedThisWeek,
-              weeklyPlanned: training.weeklyCompliance.plannedThisWeek,
             }}
             loading={training.loading || nutrition.loading || settingsLoading}
             onNavigate={setActiveTab}
             onQuickAddFood={() => setQuickAddOpen(true)}
+            onStartWorkoutLog={handleOpenHomeWorkoutLog}
           />
 
           <QuickAddFoodSheet
             open={quickAddOpen}
             onClose={() => setQuickAddOpen(false)}
-            defaultMealType="desayuno"
-            initialMode="ingredient"
+            defaultMealType={getSuggestedMealType()}
+            initialMode={nutrition.ingredients.length > 0 ? 'ingredient' : 'quick'}
             ingredients={nutrition.ingredients}
             recipes={nutrition.recipes}
             onLogIngredient={nutrition.logIngredient}
@@ -64,14 +70,24 @@ export function App() {
             onLogQuick={nutrition.logQuickEntry}
             saving={nutrition.saving}
           />
+
+          <WorkoutLoggerSheet
+            open={homeLoggerOpen}
+            onClose={() => setHomeLoggerOpen(false)}
+            routines={training.routines}
+            initialRoutine={homeLoggerRoutine}
+            onSave={async (input) => {
+              await training.logWorkout(input);
+            }}
+          />
         </>
       )}
 
-      {activeTab === 'entreno' && (
-        <TrainingView weeklyWorkoutGoal={settings?.weekly_workout_goal} />
-      )}
+      {activeTab === 'entreno' && <TrainingView training={training} />}
 
-      {activeTab === 'nutricion' && <NutritionView settings={settings} />}
+      {activeTab === 'nutricion' && (
+        <NutritionView settings={settings} nutrition={nutrition} />
+      )}
 
       {activeTab === 'ajustes' && (
         <SettingsView
