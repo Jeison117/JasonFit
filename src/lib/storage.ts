@@ -1,8 +1,8 @@
 import { insforge } from './insforge';
 
-const MEDIA_BUCKET = 'media';
 const MAX_IMAGE_DIMENSION = 1080;
 const WEBP_QUALITY = 0.82;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export interface UploadedMedia {
   url: string;
@@ -57,18 +57,52 @@ async function compressImageFile(file: File): Promise<File> {
   }
 }
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      if (commaIdx === -1) {
+        reject(new Error('No se pudo leer la imagen seleccionada.'));
+        return;
+      }
+      resolve(result.slice(commaIdx + 1));
+    };
+    reader.onerror = () => {
+      reject(new Error('No se pudo leer la imagen seleccionada.'));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 /**
- * Upload an image/media file to the public `media` bucket.
+ * Upload an image file to the public `media` bucket via the `media-storage` Edge Function.
  * Always returns both `url` (for display) and `key` (for deletion).
  */
 export async function uploadMedia(file: File): Promise<UploadedMedia> {
   const optimizedFile = await compressImageFile(file);
-  const { data, error } = await insforge.storage
-    .from(MEDIA_BUCKET)
-    .uploadAuto(optimizedFile);
 
-  if (error || !data) {
-    throw new Error(error?.message ?? 'Error al subir archivo a storage');
+  if (optimizedFile.size > MAX_UPLOAD_BYTES) {
+    throw new Error('La imagen supera el límite máximo de 5 MB.');
+  }
+
+  const base64 = await fileToBase64(optimizedFile);
+
+  const { data, error } = await insforge.functions.invoke<{
+    url: string;
+    key: string;
+  }>('media-storage', {
+    body: {
+      action: 'upload',
+      filename: optimizedFile.name,
+      mimeType: optimizedFile.type || 'image/webp',
+      base64,
+    },
+  });
+
+  if (error || !data?.url || !data?.key) {
+    throw new Error(error?.message ?? 'Error al subir la imagen');
   }
 
   return {
@@ -78,12 +112,17 @@ export async function uploadMedia(file: File): Promise<UploadedMedia> {
 }
 
 /**
- * Remove a media object from the `media` bucket by its storage key.
+ * Remove a media object from the `media` bucket by its storage key via `media-storage`.
  */
 export async function deleteMedia(key: string): Promise<void> {
   if (!key) return;
-  const { error } = await insforge.storage.from(MEDIA_BUCKET).remove(key);
+  const { error } = await insforge.functions.invoke('media-storage', {
+    body: {
+      action: 'delete',
+      key,
+    },
+  });
   if (error) {
-    throw new Error(error.message ?? 'Error al eliminar archivo de storage');
+    throw new Error(error.message ?? 'Error al eliminar la imagen');
   }
 }
