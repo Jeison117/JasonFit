@@ -40,46 +40,48 @@ export function AppShell({
         </header>
 
         {/* Main scrollable view */}
-        <main className="flex-1 px-4 pt-5 pb-28">{children}</main>
+        <main className="flex-1 px-4 pt-5 pb-nav-safe">{children}</main>
       </div>
 
       {/* Bottom navigation bar */}
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-40 pb-safe"
+        className="fixed inset-x-0 bottom-0 z-40 transform-gpu"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 bg-surface shadow-nav">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = item.id === activeTab;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={[
-                  'min-h-[56px] min-w-[44px] flex flex-col items-center justify-center gap-1 px-2 py-2',
-                  'transition-colors duration-150 select-none',
-                  isActive ? 'text-terracotta' : 'text-stone hover:text-ink',
-                ].join(' ')}
-              >
-                <Icon
-                  className="h-5 w-5 shrink-0"
-                  strokeWidth={isActive ? 2 : 1.75}
-                  aria-hidden="true"
-                />
-                <span
+        <div className="mx-auto max-w-md bg-surface shadow-nav pb-safe">
+          <div className="grid grid-cols-4">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = item.id === activeTab;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={[
-                    'text-[11px] leading-none',
-                    isActive ? 'font-semibold text-ink' : 'font-medium',
+                    'min-h-[56px] min-w-[44px] flex flex-col items-center justify-center gap-1 px-2 py-2',
+                    'transition-colors duration-150 select-none',
+                    isActive ? 'text-terracotta' : 'text-stone hover:text-ink',
                   ].join(' ')}
                 >
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
+                  <Icon
+                    className="h-5 w-5 shrink-0"
+                    strokeWidth={isActive ? 2 : 1.75}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={[
+                      'text-[11px] leading-none',
+                      isActive ? 'font-semibold text-ink' : 'font-medium',
+                    ].join(' ')}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </nav>
     </div>
