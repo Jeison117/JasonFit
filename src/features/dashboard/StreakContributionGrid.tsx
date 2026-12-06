@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { getDayOfWeekIndex, toLocalDateString } from '../../hooks/useTraining';
 import type { WeeklyPlan, WorkoutLog } from '../../types/database';
 
@@ -46,7 +46,7 @@ export function StreakContributionGrid({
   workoutLogs,
   weeklyPlan,
 }: StreakContributionGridProps) {
-  const today = new Date();
+  const [today] = useState(() => new Date());
   const todayStr = toLocalDateString(today);
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth();
@@ -102,15 +102,15 @@ export function StreakContributionGrid({
   }, [currentYear, currentMonth, loggedDates, restDays, todayStr]);
 
   return (
-    <div className="inline-flex flex-col items-end gap-2">
+    <div className="rounded-xl border border-hairline/70 bg-canvas/60 px-3 py-2.5 shrink-0">
       {/* GitHub-style compact matrix: month label + Lun/Mié/Vie rows × current month weeks */}
       <div className="inline-flex items-end gap-2">
         {/* Alternating weekday labels */}
-        <div className="grid grid-rows-7 gap-[3px] shrink-0">
+        <div className="grid grid-rows-7 gap-[4px] shrink-0">
           {Array.from({ length: 7 }, (_, rowIdx) => (
             <span
               key={rowIdx}
-              className="h-[11px] flex items-center text-[10px] text-stone leading-none select-none"
+              className="h-[13px] flex items-center text-[10px] font-mono text-stone/75 leading-none select-none"
             >
               {WEEKDAY_ROW_LABELS[rowIdx] ?? ''}
             </span>
@@ -118,19 +118,19 @@ export function StreakContributionGrid({
         </div>
 
         {/* Month header + week columns */}
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-stone leading-none">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-medium text-stone tracking-wide leading-none">
             {SHORT_MONTHS_ES[currentMonth]}
           </span>
-          <div className="flex gap-[3px]">
+          <div className="flex gap-[4px]">
             {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="grid grid-rows-7 gap-[3px]">
+              <div key={wIdx} className="grid grid-rows-7 gap-[4px]">
                 {week.map((cell, dIdx) => {
                   if (!cell) {
                     return (
                       <div
                         key={`empty-${wIdx}-${dIdx}`}
-                        className="w-[11px] h-[11px]"
+                        className="w-[13px] h-[13px]"
                         aria-hidden="true"
                       />
                     );
@@ -138,13 +138,13 @@ export function StreakContributionGrid({
 
                   const cellClasses =
                     cell.status === 'trained'
-                      ? 'bg-[#39D353] border-[#39D353]/80'
+                      ? 'bg-[#39D353] border-[#39D353]/50 shadow-[0_0_6px_rgba(57,211,83,0.22)]'
                       : cell.status === 'missed'
-                        ? 'bg-[#EF4444] border-[#EF4444]/80'
+                        ? 'bg-[#EF4444]/85 border-[#EF4444]/50'
                         : cell.status === 'rest'
-                          ? 'bg-[#050506] border-[#242429]'
+                          ? 'bg-[#050506] border-[#26262B]'
                           : cell.status === 'today'
-                            ? 'bg-[#161B22] border-ink/70'
+                            ? 'bg-[#1C2128] border-ink/80 ring-1 ring-ink/25'
                             : 'bg-[#161B22] border-[#21262D]';
 
                   return (
@@ -152,7 +152,7 @@ export function StreakContributionGrid({
                       key={cell.dateStr}
                       title={`${cell.day} ${SHORT_MONTHS_ES[currentMonth]} · ${STATUS_LABEL[cell.status]}`}
                       aria-label={`${cell.day} ${SHORT_MONTHS_ES[currentMonth]}: ${STATUS_LABEL[cell.status]}`}
-                      className={`w-[11px] h-[11px] rounded-[2px] border ${cellClasses}`}
+                      className={`w-[13px] h-[13px] rounded-[3px] border ${cellClasses}`}
                     />
                   );
                 })}
@@ -160,25 +160,6 @@ export function StreakContributionGrid({
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Minimalist legend */}
-      <div className="flex items-center gap-2.5 text-[10px] text-stone leading-none">
-        <span className="inline-flex items-center gap-1">
-          <span className="w-[9px] h-[9px] rounded-[2px] bg-[#39D353]" aria-hidden="true" />
-          Entreno
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-[9px] h-[9px] rounded-[2px] bg-[#EF4444]" aria-hidden="true" />
-          Falta
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span
-            className="w-[9px] h-[9px] rounded-[2px] bg-[#050506] border border-[#242429]"
-            aria-hidden="true"
-          />
-          Descanso
-        </span>
       </div>
     </div>
   );

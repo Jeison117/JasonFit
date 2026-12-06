@@ -79,30 +79,30 @@ export function DashboardView({
   return (
     <div className="space-y-5">
       {/* Streak & compact GitHub-style current month grid */}
-      <section className="rounded-card border border-hairline bg-surface px-4 py-3.5">
+      <section className="rounded-card border border-hairline bg-surface px-4 py-4">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 space-y-2">
-            <div className="flex items-center gap-2">
-              <Flame className="h-4 w-4 text-terracotta shrink-0" strokeWidth={1.75} />
-              <p className="text-sm font-medium text-ink">Racha actual</p>
-            </div>
+            <p className="text-xs font-medium text-stone">Racha actual</p>
 
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-mono tabular-nums text-2xl font-semibold text-ink leading-none">
-                {streak.currentStreak}
-              </span>
-              <span className="text-xs text-stone">
-                {streak.currentStreak === 1 ? 'día' : 'días'}
-              </span>
+            <div className="flex items-center gap-2.5">
+              <Flame
+                className={[
+                  'h-9 w-9 shrink-0',
+                  streak.currentStreak > 0
+                    ? 'text-terracotta fill-terracotta/20'
+                    : 'text-stone/60',
+                ].join(' ')}
+                strokeWidth={1.75}
+              />
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-mono tabular-nums text-4xl font-bold tracking-tight text-ink leading-none">
+                  {streak.currentStreak}
+                </span>
+                <span className="text-sm font-medium text-stone">
+                  {streak.currentStreak === 1 ? 'día' : 'días'}
+                </span>
+              </div>
             </div>
-
-            <p className="text-xs text-stone">
-              Mejor:{' '}
-              <span className="font-mono tabular-nums text-ink">
-                {streak.bestStreak}
-              </span>{' '}
-              {streak.bestStreak === 1 ? 'día' : 'días'}
-            </p>
           </div>
 
           <StreakContributionGrid
