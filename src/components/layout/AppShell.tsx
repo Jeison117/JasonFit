@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Dumbbell, SlidersHorizontal, Sun, Utensils } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Dumbbell, RefreshCw, SlidersHorizontal, Sun, Utensils } from 'lucide-react';
+import { clearAppCache } from '../../lib/cache';
 
 export type AppTab = 'hoy' | 'entreno' | 'nutricion' | 'ajustes';
 
@@ -27,6 +28,44 @@ export function AppShell({
   onTabChange,
   children,
 }: AppShellProps) {
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('_r')) {
+      url.searchParams.delete('_r');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
+
+  const handleHardRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    clearAppCache();
+
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          regs.map(async (reg) => {
+            await reg.update().catch(() => {});
+            await reg.unregister().catch(() => {});
+          })
+        );
+      }
+    } catch {
+      // Ignore cache API errors in restricted environments
+    }
+
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('_r', String(Date.now()));
+    window.location.replace(nextUrl.toString());
+  };
+
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink">
       <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col">
@@ -36,6 +75,26 @@ export function AppShell({
             <span className="font-sans text-xl font-semibold tracking-[-0.02em] text-ink select-none">
               JasonFit
             </span>
+
+            <button
+              type="button"
+              onClick={() => void handleHardRefresh()}
+              disabled={refreshing}
+              aria-label="Actualizar aplicación y limpiar caché"
+              title="Actualizar aplicación"
+              className="min-h-[44px] min-w-[44px] -mr-2 inline-flex items-center justify-center rounded-xl text-stone hover:text-ink hover:bg-subtle active:scale-[0.96] transition-all disabled:opacity-60"
+            >
+              <RefreshCw
+                className={[
+                  'h-4 w-4',
+                  refreshing ? 'animate-spin text-terracotta' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </button>
           </div>
         </header>
 

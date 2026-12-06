@@ -17,3 +17,18 @@ export function writeCache<T>(key: string, value: T): void {
     // Ignore storage quota or private browsing errors
   }
 }
+
+export function clearAppCache(): void {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith('jasonfit:')) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((key) => window.localStorage.removeItem(key));
+  } catch {
+    // Ignore storage access errors
+  }
+}
