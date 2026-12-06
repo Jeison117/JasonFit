@@ -10,7 +10,7 @@ export interface StreakContributionGridProps {
 interface DayCell {
   dateStr: string;
   day: number;
-  status: 'trained' | 'missed' | 'rest' | 'today' | 'future';
+  status: 'trained' | 'missed' | 'today' | 'future';
 }
 
 const SHORT_MONTHS_ES = [
@@ -28,16 +28,11 @@ const SHORT_MONTHS_ES = [
   'Dic',
 ];
 
-const WEEKDAY_ROW_LABELS: Record<number, string> = {
-  0: 'Lun',
-  2: 'Mié',
-  4: 'Vie',
-};
+const WEEKDAY_SHORT_ES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
 
 const STATUS_LABEL: Record<DayCell['status'], string> = {
   trained: 'Entrenado',
   missed: 'Sin entrenar',
-  rest: 'Descanso',
   today: 'Hoy (pendiente)',
   future: 'Próximo',
 };
@@ -56,14 +51,22 @@ export function StreakContributionGrid({
     [workoutLogs]
   );
 
-  const restDays = useMemo(
-    () =>
-      new Set(weeklyPlan.filter((p) => p.is_rest_day).map((p) => p.day_of_week)),
-    [weeklyPlan]
-  );
+  const activeDays = useMemo(() => {
+    const restDays = new Set(
+      weeklyPlan.filter((p) => p.is_rest_day).map((p) => p.day_of_week)
+    );
+    return [0, 1, 2, 3, 4, 5, 6].filter((dow) => !restDays.has(dow));
+  }, [weeklyPlan]);
 
-  /** Build columns (weeks of the current month) × 7 rows (Lun..Dom), GitHub-style */
+  /** Build columns (weeks of the current month) × active training rows, GitHub-style */
   const weeks = useMemo(() => {
+    if (activeDays.length === 0) return [];
+
+    const dowToRow = new Map<number, number>();
+    activeDays.forEach((dow, idx) => {
+      dowToRow.set(dow, idx);
+    });
+
     const firstOfMonth = new Date(currentYear, currentMonth, 1);
     const firstDow = getDayOfWeekIndex(toLocalDateString(firstOfMonth)); // 0=L .. 6=D
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -72,7 +75,7 @@ export function StreakContributionGrid({
     const weekCount = Math.ceil(totalSlots / 7);
 
     const grid: (DayCell | null)[][] = Array.from({ length: weekCount }, () =>
-      Array.from({ length: 7 }, () => null)
+      Array.from({ length: activeDays.length }, () => null)
     );
 
     for (let day = 1; day <= daysInMonth; day++) {
@@ -80,13 +83,14 @@ export function StreakContributionGrid({
       const d = String(day).padStart(2, '0');
       const dateStr = `${currentYear}-${m}-${d}`;
       const dow = getDayOfWeekIndex(dateStr);
+      const rowIdx = dowToRow.get(dow);
+      if (rowIdx === undefined) continue;
+
       const weekIdx = Math.floor((firstDow + day - 1) / 7);
 
       let status: DayCell['status'];
       if (loggedDates.has(dateStr)) {
         status = 'trained';
-      } else if (restDays.has(dow)) {
-        status = 'rest';
       } else if (dateStr === todayStr) {
         status = 'today';
       } else if (dateStr < todayStr) {
@@ -95,26 +99,44 @@ export function StreakContributionGrid({
         status = 'future';
       }
 
-      grid[weekIdx][dow] = { dateStr, day, status };
+      grid[weekIdx][rowIdx] = { dateStr, day, status };
     }
 
     return grid;
-  }, [currentYear, currentMonth, loggedDates, restDays, todayStr]);
+  }, [activeDays, currentYear, currentMonth, loggedDates, todayStr]);
+
+  if (activeDays.length === 0) {
+    return (
+      <div className="rounded-xl border border-hairline/70 bg-canvas/60 px-3 py-2.5 shrink-0">
+        <p className="text-[11px] text-stone leading-snug">Sin días de entreno</p>
+      </div>
+    );
+  }
+
+  const rowTemplateStyle = {
+    gridTemplateRows: `repeat(${activeDays.length}, 13px)`,
+  };
 
   return (
     <div className="rounded-xl border border-hairline/70 bg-canvas/60 px-3 py-2.5 shrink-0">
-      {/* GitHub-style compact matrix: month label + Lun/Mié/Vie rows × current month weeks */}
+      {/* GitHub-style compact matrix: month label + active training rows × current month weeks */}
       <div className="inline-flex items-end gap-2">
-        {/* Alternating weekday labels */}
-        <div className="grid grid-rows-7 gap-[4px] shrink-0">
-          {Array.from({ length: 7 }, (_, rowIdx) => (
-            <span
-              key={rowIdx}
-              className="h-[13px] flex items-center text-[10px] font-mono text-stone/75 leading-none select-none"
-            >
-              {WEEKDAY_ROW_LABELS[rowIdx] ?? ''}
-            </span>
-          ))}
+        {/* Weekday labels for active training days */}
+        <div className="grid gap-[4px] shrink-0" style={rowTemplateStyle}>
+          {activeDays.map((dow, rowIdx) => {
+            const label =
+              activeDays.length <= 4 || rowIdx % 2 === 0
+                ? WEEKDAY_SHORT_ES[dow]
+                : '';
+            return (
+              <span
+                key={dow}
+                className="h-[13px] flex items-center text-[10px] font-mono text-stone/75 leading-none select-none"
+              >
+                {label}
+              </span>
+            );
+          })}
         </div>
 
         {/* Month header + week columns */}
@@ -124,12 +146,12 @@ export function StreakContributionGrid({
           </span>
           <div className="flex gap-[4px]">
             {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="grid grid-rows-7 gap-[4px]">
-                {week.map((cell, dIdx) => {
+              <div key={wIdx} className="grid gap-[4px]" style={rowTemplateStyle}>
+                {week.map((cell, rIdx) => {
                   if (!cell) {
                     return (
                       <div
-                        key={`empty-${wIdx}-${dIdx}`}
+                        key={`empty-${wIdx}-${rIdx}`}
                         className="w-[13px] h-[13px]"
                         aria-hidden="true"
                       />
@@ -141,11 +163,9 @@ export function StreakContributionGrid({
                       ? 'bg-[#39D353] border-[#39D353]/50 shadow-[0_0_6px_rgba(57,211,83,0.22)]'
                       : cell.status === 'missed'
                         ? 'bg-[#EF4444]/85 border-[#EF4444]/50'
-                        : cell.status === 'rest'
-                          ? 'bg-[#050506] border-[#26262B]'
-                          : cell.status === 'today'
-                            ? 'bg-[#1C2128] border-ink/80 ring-1 ring-ink/25'
-                            : 'bg-[#161B22] border-[#21262D]';
+                        : cell.status === 'today'
+                          ? 'bg-[#1C2128] border-ink/80 ring-1 ring-ink/25'
+                          : 'bg-[#161B22] border-[#21262D]';
 
                   return (
                     <div
