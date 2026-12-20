@@ -28,6 +28,15 @@ export function ComplianceCalendar({
     [workoutLogs]
   );
 
+  const trackingStartDate = useMemo(() => {
+    if (workoutLogs.length === 0) return null;
+    let earliest = workoutLogs[0].log_date;
+    for (const log of workoutLogs) {
+      if (log.log_date < earliest) earliest = log.log_date;
+    }
+    return earliest;
+  }, [workoutLogs]);
+
   const planByDow = useMemo(() => {
     const map = new Map<number, WeeklyPlan>();
     weeklyPlan.forEach((p) => map.set(p.day_of_week, p));
@@ -137,7 +146,12 @@ export function ComplianceCalendar({
             const isRest = plan?.is_rest_day ?? false;
             const isPlannedWorkout = !isRest && Boolean(plan?.routine_id);
             const isToday = cell.dateStr === todayStr;
-            const isPastMissed = !isCompleted && !isRest && cell.dateStr < todayStr;
+            const isPastMissed =
+              !isCompleted &&
+              !isRest &&
+              trackingStartDate !== null &&
+              cell.dateStr >= trackingStartDate &&
+              cell.dateStr < todayStr;
 
             return (
               <div

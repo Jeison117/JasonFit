@@ -10,7 +10,7 @@ export interface StreakContributionGridProps {
 interface DayCell {
   dateStr: string;
   day: number;
-  status: 'trained' | 'missed' | 'today' | 'future';
+  status: 'trained' | 'missed' | 'today' | 'neutral' | 'future';
 }
 
 const SHORT_MONTHS_ES = [
@@ -34,6 +34,7 @@ const STATUS_LABEL: Record<DayCell['status'], string> = {
   trained: 'Entrenado',
   missed: 'Sin entrenar',
   today: 'Hoy (pendiente)',
+  neutral: 'Sin registro',
   future: 'Próximo',
 };
 
@@ -50,6 +51,15 @@ export function StreakContributionGrid({
     () => new Set(workoutLogs.map((l) => l.log_date)),
     [workoutLogs]
   );
+
+  const trackingStartDate = useMemo(() => {
+    if (workoutLogs.length === 0) return null;
+    let earliest = workoutLogs[0].log_date;
+    for (const log of workoutLogs) {
+      if (log.log_date < earliest) earliest = log.log_date;
+    }
+    return earliest;
+  }, [workoutLogs]);
 
   const activeDays = useMemo(() => {
     const restDays = new Set(
@@ -93,8 +103,14 @@ export function StreakContributionGrid({
         status = 'trained';
       } else if (dateStr === todayStr) {
         status = 'today';
-      } else if (dateStr < todayStr) {
+      } else if (
+        trackingStartDate !== null &&
+        dateStr >= trackingStartDate &&
+        dateStr < todayStr
+      ) {
         status = 'missed';
+      } else if (dateStr < todayStr) {
+        status = 'neutral';
       } else {
         status = 'future';
       }
@@ -103,7 +119,7 @@ export function StreakContributionGrid({
     }
 
     return grid;
-  }, [activeDays, currentYear, currentMonth, loggedDates, todayStr]);
+  }, [activeDays, currentYear, currentMonth, loggedDates, trackingStartDate, todayStr]);
 
   if (activeDays.length === 0) {
     return (
