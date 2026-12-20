@@ -14,9 +14,13 @@ type TrainingSubTab = 'plan' | 'rutinas' | 'historial';
 
 export interface TrainingViewProps {
   training: ReturnType<typeof useTraining>;
+  onStartGuidedWorkout: (routine: Routine) => void;
 }
 
-export function TrainingView({ training }: TrainingViewProps) {
+export function TrainingView({
+  training,
+  onStartGuidedWorkout,
+}: TrainingViewProps) {
   const {
     routines,
     weeklyPlan,
@@ -130,6 +134,7 @@ export function TrainingView({ training }: TrainingViewProps) {
               onEdit={handleOpenEditRoutine}
               onDelete={deleteRoutine}
               onLogRoutine={handleStartLog}
+              onStartGuided={onStartGuidedWorkout}
             />
           )}
 

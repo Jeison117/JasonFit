@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Flame,
   Moon,
+  Play,
   Plus,
 } from 'lucide-react';
 import type { AppTab } from '../../components/layout/AppShell';
@@ -35,6 +36,7 @@ export interface DashboardViewProps {
   onNavigate: (tab: AppTab) => void;
   onQuickAddFood: () => void;
   onStartWorkoutLog: (routine: Routine | null) => void;
+  onStartGuidedWorkout: (routine: Routine) => void;
 }
 
 export function DashboardView({
@@ -48,6 +50,7 @@ export function DashboardView({
   onNavigate,
   onQuickAddFood,
   onStartWorkoutLog,
+  onStartGuidedWorkout,
 }: DashboardViewProps) {
   const todayIso = toLocalDateString();
   const todayDow = getDayOfWeekIndex(todayIso);
@@ -177,6 +180,13 @@ export function DashboardView({
                   </p>
                   <p className="text-xs text-stone mt-0.5 font-mono tabular-nums">
                     {todayRoutine.estimated_minutes} min
+                    {todayRoutine.exercises.length > 0
+                      ? ` · ${todayRoutine.exercises.length} ${
+                          todayRoutine.exercises.length === 1
+                            ? 'ejercicio'
+                            : 'ejercicios'
+                        }`
+                      : ''}
                   </p>
                 </div>
                 <Dumbbell
@@ -185,26 +195,45 @@ export function DashboardView({
                 />
               </div>
 
-              <div className="flex items-center gap-2">
-                {todayRoutine.video_url ? (
-                  <a
-                    href={todayRoutine.video_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
+              {todayRoutine.exercises.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="accent"
+                    fullWidth
+                    leftIcon={<Play className="h-4 w-4" strokeWidth={1.75} />}
+                    onClick={() => onStartGuidedWorkout(todayRoutine)}
                   >
-                    <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                    <span>Ir al entrenamiento</span>
-                  </a>
-                ) : null}
-                <Button
-                  variant={todayRoutine.video_url ? 'secondary' : 'accent'}
-                  fullWidth={!todayRoutine.video_url}
-                  onClick={() => onStartWorkoutLog(todayRoutine)}
-                >
-                  {todayRoutine.video_url ? 'Registrar' : 'Iniciar entreno'}
-                </Button>
-              </div>
+                    Iniciar
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => onStartWorkoutLog(todayRoutine)}
+                  >
+                    Registrar
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  {todayRoutine.video_url ? (
+                    <a
+                      href={todayRoutine.video_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
+                    >
+                      <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                      <span>Ir al entrenamiento</span>
+                    </a>
+                  ) : null}
+                  <Button
+                    variant={todayRoutine.video_url ? 'secondary' : 'accent'}
+                    fullWidth={!todayRoutine.video_url}
+                    onClick={() => onStartWorkoutLog(todayRoutine)}
+                  >
+                    {todayRoutine.video_url ? 'Registrar' : 'Iniciar entreno'}
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex items-center justify-between gap-3">

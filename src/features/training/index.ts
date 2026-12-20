@@ -4,6 +4,15 @@ export type { TrainingViewProps } from './TrainingView';
 export { WorkoutLoggerSheet } from './WorkoutLoggerSheet';
 
 export {
+  GuidedWorkoutModal,
+  loadActiveWorkoutSession,
+  saveActiveWorkoutSession,
+  clearActiveWorkoutSession,
+  createActiveWorkoutSession,
+} from './GuidedWorkoutModal';
+export type { ActiveWorkoutSession } from './GuidedWorkoutModal';
+
+export {
   useTraining,
   computeStreakStats,
   computeWeeklyCompliance,

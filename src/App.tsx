@@ -9,9 +9,15 @@ import {
 import { getSuggestedMealType } from './features/nutrition/constants';
 import { SettingsView } from './features/settings/SettingsView';
 import {
+  GuidedWorkoutModal,
   TrainingView,
   WorkoutLoggerSheet,
+  clearActiveWorkoutSession,
+  createActiveWorkoutSession,
+  loadActiveWorkoutSession,
+  saveActiveWorkoutSession,
   useTraining,
+  type ActiveWorkoutSession,
 } from './features/training';
 import { useSettings } from './hooks/useSettings';
 import type { Routine } from './types/database';
@@ -21,6 +27,8 @@ export function App() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [homeLoggerOpen, setHomeLoggerOpen] = useState(false);
   const [homeLoggerRoutine, setHomeLoggerRoutine] = useState<Routine | null>(null);
+  const [activeGuidedSession, setActiveGuidedSession] =
+    useState<ActiveWorkoutSession | null>(() => loadActiveWorkoutSession());
 
   const {
     settings,
@@ -36,6 +44,28 @@ export function App() {
   const handleOpenHomeWorkoutLog = (routine: Routine | null) => {
     setHomeLoggerRoutine(routine);
     setHomeLoggerOpen(true);
+  };
+
+  const handleStartGuidedWorkout = (routine: Routine) => {
+    if (routine.exercises.length === 0) return;
+    const next = createActiveWorkoutSession(routine);
+    saveActiveWorkoutSession(next);
+    setActiveGuidedSession(next);
+  };
+
+  const handleUpdateGuidedSession = (next: ActiveWorkoutSession) => {
+    saveActiveWorkoutSession(next);
+    setActiveGuidedSession(next);
+  };
+
+  const handleDiscardGuidedSession = () => {
+    clearActiveWorkoutSession();
+    setActiveGuidedSession(null);
+  };
+
+  const handleCloseCompletedGuided = () => {
+    clearActiveWorkoutSession();
+    setActiveGuidedSession(null);
   };
 
   return (
@@ -56,6 +86,7 @@ export function App() {
             onNavigate={setActiveTab}
             onQuickAddFood={() => setQuickAddOpen(true)}
             onStartWorkoutLog={handleOpenHomeWorkoutLog}
+            onStartGuidedWorkout={handleStartGuidedWorkout}
           />
 
           <QuickAddFoodSheet
@@ -83,7 +114,12 @@ export function App() {
         </>
       )}
 
-      {activeTab === 'entreno' && <TrainingView training={training} />}
+      {activeTab === 'entreno' && (
+        <TrainingView
+          training={training}
+          onStartGuidedWorkout={handleStartGuidedWorkout}
+        />
+      )}
 
       {activeTab === 'nutricion' && (
         <NutritionView settings={settings} nutrition={nutrition} />
@@ -98,6 +134,16 @@ export function App() {
           onSave={updateSettings}
         />
       )}
+
+      <GuidedWorkoutModal
+        session={activeGuidedSession}
+        onUpdateSession={handleUpdateGuidedSession}
+        onDiscardSession={handleDiscardGuidedSession}
+        onFinishWorkout={async (input) => {
+          await training.logWorkout(input);
+        }}
+        onCloseCompleted={handleCloseCompletedGuided}
+      />
     </AppShell>
   );
 }

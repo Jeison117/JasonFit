@@ -9,6 +9,7 @@ export interface RoutineListProps {
   onEdit: (routine: Routine) => void;
   onDelete: (id: string) => Promise<void>;
   onLogRoutine: (routine: Routine) => void;
+  onStartGuided: (routine: Routine) => void;
 }
 
 export function RoutineList({
@@ -17,6 +18,7 @@ export function RoutineList({
   onEdit,
   onDelete,
   onLogRoutine,
+  onStartGuided,
 }: RoutineListProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -146,14 +148,34 @@ export function RoutineList({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 pt-1">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={<Play className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                    onClick={() => onLogRoutine(routine)}
-                  >
-                    Registrar
-                  </Button>
+                  {exerciseCount > 0 ? (
+                    <>
+                      <Button
+                        variant="accent"
+                        size="sm"
+                        leftIcon={<Play className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                        onClick={() => onStartGuided(routine)}
+                      >
+                        Iniciar
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onLogRoutine(routine)}
+                      >
+                        Registrar
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Play className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                      onClick={() => onLogRoutine(routine)}
+                    >
+                      Registrar
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
