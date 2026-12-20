@@ -47,3 +47,6 @@ worker/.cf
 worker/.cloudflare
 .env.worker.local
 worker/.dev.vars
+
+.vercel
+.env*.local
