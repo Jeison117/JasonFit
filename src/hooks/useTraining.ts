@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../lib/api';
 import { readCache, writeCache } from '../lib/cache';
-import type { Routine, WeeklyPlan, WorkoutLog } from '../types/database';
+import type {
+  CompletedExerciseItem,
+  ExerciseItem,
+  Routine,
+  WeeklyPlan,
+  WorkoutLog,
+} from '../types/database';
 
 export interface StreakStats {
   currentStreak: number;
@@ -23,6 +29,7 @@ export interface RoutineInput {
   name: string;
   estimated_minutes: number;
   video_url?: string | null;
+  exercises?: ExerciseItem[];
 }
 
 export interface LogWorkoutInput {
@@ -30,6 +37,7 @@ export interface LogWorkoutInput {
   routine_id: string | null;
   routine_name: string;
   duration_minutes: number;
+  exercises_completed?: CompletedExerciseItem[];
   notes?: string | null;
 }
 
@@ -255,6 +263,7 @@ export function useTraining(weeklyWorkoutGoal = 4) {
       name: input.name.trim(),
       estimated_minutes: Math.max(1, Math.round(input.estimated_minutes || 45)),
       video_url: input.video_url?.trim() || null,
+      exercises: input.exercises ?? [],
     };
 
     const created = await apiRequest<Routine>('/api/routines', {
@@ -276,6 +285,7 @@ export function useTraining(weeklyWorkoutGoal = 4) {
         payload.estimated_minutes = Math.max(1, Math.round(input.estimated_minutes));
       if (input.video_url !== undefined)
         payload.video_url = input.video_url?.trim() || null;
+      if (input.exercises !== undefined) payload.exercises = input.exercises;
 
       const updated = await apiRequest<Routine>(
         `/api/routines/${encodeURIComponent(id)}`,
@@ -376,6 +386,7 @@ export function useTraining(weeklyWorkoutGoal = 4) {
       routine_id: input.routine_id,
       routine_name: input.routine_name.trim() || 'Entrenamiento libre',
       duration_minutes: Math.max(1, Math.round(input.duration_minutes || 30)),
+      exercises_completed: input.exercises_completed ?? [],
       notes: input.notes?.trim() || null,
     };
 

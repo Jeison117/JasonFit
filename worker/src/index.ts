@@ -4,6 +4,8 @@ import {
   mapWeeklyPlan,
   mapWorkoutLog,
   nowISO,
+  sanitizeCompletedExercises,
+  sanitizeExercises,
   toFiniteNumber,
   toNullableString,
 } from './db.ts';
@@ -288,13 +290,24 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       Math.round(toFiniteNumber(body.estimated_minutes, 45))
     );
     const videoUrl = toNullableString(body.video_url);
+    const exercises = sanitizeExercises(body.exercises);
 
     await env.DB.prepare(
       `INSERT INTO routines (
         id, name, description, category, estimated_minutes, video_url, exercises, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, name, description, category, estimatedMinutes, videoUrl, now, now)
+      .bind(
+        id,
+        name,
+        description,
+        category,
+        estimatedMinutes,
+        videoUrl,
+        JSON.stringify(exercises),
+        now,
+        now
+      )
       .run();
 
     const row = await env.DB.prepare('SELECT * FROM routines WHERE id = ?')
@@ -344,14 +357,18 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         body.video_url !== undefined
           ? toNullableString(body.video_url)
           : existing.video_url;
+      const exercisesJson =
+        body.exercises !== undefined
+          ? JSON.stringify(sanitizeExercises(body.exercises))
+          : existing.exercises;
       const updatedAt = nowISO();
 
       await env.DB.prepare(
         `UPDATE routines
-         SET name = ?, estimated_minutes = ?, video_url = ?, updated_at = ?
+         SET name = ?, estimated_minutes = ?, video_url = ?, exercises = ?, updated_at = ?
          WHERE id = ?`
       )
-        .bind(name, estimatedMinutes, videoUrl, updatedAt, id)
+        .bind(name, estimatedMinutes, videoUrl, exercisesJson, updatedAt, id)
         .run();
 
       const updated = await env.DB.prepare(
@@ -444,13 +461,25 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     );
     const notes = toNullableString(body.notes);
     const completedAt = toNullableString(body.completed_at) ?? nowISO();
+    const exercisesCompleted = sanitizeCompletedExercises(
+      body.exercises_completed
+    );
 
     await env.DB.prepare(
       `INSERT INTO workout_logs (
         id, log_date, routine_id, routine_name, duration_minutes, exercises_completed, notes, completed_at
-      ) VALUES (?, ?, ?, ?, ?, '[]', ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, logDate, routineId, routineName, durationMinutes, notes, completedAt)
+      .bind(
+        id,
+        logDate,
+        routineId,
+        routineName,
+        durationMinutes,
+        JSON.stringify(exercisesCompleted),
+        notes,
+        completedAt
+      )
       .run();
 
     const row = await env.DB.prepare('SELECT * FROM workout_logs WHERE id = ?')

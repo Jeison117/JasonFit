@@ -9,12 +9,14 @@ export interface ExerciseItem {
   reps: string;
   weight?: number | null;
   rest_seconds?: number | null;
+  video_url?: string | null;
   notes?: string | null;
 }
 
 export interface CompletedExerciseItem {
   name: string;
   sets: number;
+  sets_completed?: number;
   reps: string;
   weight?: number | null;
   completed: boolean;

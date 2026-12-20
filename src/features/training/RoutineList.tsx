@@ -36,7 +36,7 @@ export function RoutineList({
       <EmptyState
         icon={<Dumbbell className="w-6 h-6" strokeWidth={1.75} />}
         title="Sin rutinas todavía"
-        description="Crea tu primera rutina con el nombre del ejercicio, tiempo y video de YouTube."
+        description="Crea tu primera rutina con sus ejercicios, series y tiempos de descanso."
         action={
           <Button
             variant="accent"
@@ -70,6 +70,19 @@ export function RoutineList({
       <div className="rounded-card bg-surface border border-hairline divide-y divide-hairline overflow-hidden">
         {routines.map((routine) => {
           const isConfirming = confirmDeleteId === routine.id;
+          const exerciseCount = routine.exercises.length;
+          const totalSets = routine.exercises.reduce(
+            (sum, ex) => sum + Math.max(1, ex.sets || 1),
+            0
+          );
+          const previewText =
+            exerciseCount > 0
+              ? routine.exercises
+                  .slice(0, 3)
+                  .map((ex, idx) => `${idx + 1}. ${ex.name}`)
+                  .join(' · ') +
+                (exerciseCount > 3 ? ` · +${exerciseCount - 3} más` : '')
+              : '';
           return (
             <div key={routine.id} className="p-4 space-y-2.5">
               <div className="flex items-start justify-between gap-3">
@@ -83,6 +96,13 @@ export function RoutineList({
                       <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
                       {routine.estimated_minutes} min
                     </span>
+                    {exerciseCount > 0 && (
+                      <span className="font-mono tabular-nums text-xs text-stone">
+                        {exerciseCount}{' '}
+                        {exerciseCount === 1 ? 'ejercicio' : 'ejercicios'} ·{' '}
+                        {totalSets} {totalSets === 1 ? 'serie' : 'series'}
+                      </span>
+                    )}
                     {routine.video_url && (
                       <a
                         href={routine.video_url}
@@ -95,6 +115,12 @@ export function RoutineList({
                       </a>
                     )}
                   </div>
+
+                  {previewText && (
+                    <p className="mt-1.5 text-xs text-stone/90 truncate">
+                      {previewText}
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -116,3 +116,74 @@ export function toFiniteNumber(value: unknown, fallback = 0): number {
   }
   return fallback;
 }
+
+export function sanitizeExercises(raw: unknown): ExerciseItem[] {
+  if (!Array.isArray(raw)) return [];
+  const result: ExerciseItem[] = [];
+
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const item = entry as Record<string, unknown>;
+    const name = toNullableString(item.name);
+    if (!name) continue;
+
+    const id = toNullableString(item.id) ?? crypto.randomUUID();
+    const sets = Math.max(1, Math.round(toFiniteNumber(item.sets, 1)));
+    const reps = typeof item.reps === 'string' ? item.reps.trim() : '';
+    const rest_seconds = Math.max(0, Math.round(toFiniteNumber(item.rest_seconds, 15)));
+    const video_url = toNullableString(item.video_url);
+    const weight =
+      item.weight !== undefined && item.weight !== null && item.weight !== ''
+        ? toFiniteNumber(item.weight, 0)
+        : null;
+    const notes = toNullableString(item.notes);
+
+    result.push({
+      id,
+      name,
+      sets,
+      reps,
+      weight,
+      rest_seconds,
+      video_url,
+      notes,
+    });
+  }
+
+  return result;
+}
+
+export function sanitizeCompletedExercises(raw: unknown): CompletedExerciseItem[] {
+  if (!Array.isArray(raw)) return [];
+  const result: CompletedExerciseItem[] = [];
+
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const item = entry as Record<string, unknown>;
+    const name = toNullableString(item.name);
+    if (!name) continue;
+
+    const sets = Math.max(1, Math.round(toFiniteNumber(item.sets, 1)));
+    const sets_completed = Math.max(
+      0,
+      Math.round(toFiniteNumber(item.sets_completed, sets))
+    );
+    const reps = typeof item.reps === 'string' ? item.reps.trim() : '';
+    const weight =
+      item.weight !== undefined && item.weight !== null && item.weight !== ''
+        ? toFiniteNumber(item.weight, 0)
+        : null;
+    const completed = Boolean(item.completed);
+
+    result.push({
+      name,
+      sets,
+      sets_completed,
+      reps,
+      weight,
+      completed,
+    });
+  }
+
+  return result;
+}
