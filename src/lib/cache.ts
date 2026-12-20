@@ -1,4 +1,4 @@
-const CACHE_PREFIX = 'jasonfit:v1:';
+const CACHE_PREFIX = 'jasonfit:v2:';
 
 export function readCache<T>(key: string): T | null {
   try {

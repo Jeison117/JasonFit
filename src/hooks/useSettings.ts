@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiRequest } from '../lib/api';
 import { readCache, writeCache } from '../lib/cache';
-import { insforge } from '../lib/insforge';
 import type { UserSettings } from '../types/database';
 
 export type UserSettingsPatch = Pick<
@@ -14,14 +14,6 @@ export type UserSettingsPatch = Pick<
 
 const SETTINGS_CACHE_KEY = 'settings';
 
-const DEFAULT_SETTINGS: UserSettingsPatch = {
-  daily_calories_goal: 2200,
-  daily_protein_goal: 150,
-  daily_carbs_goal: 220,
-  daily_fat_goal: 70,
-  weekly_workout_goal: 4,
-};
-
 export function useSettings() {
   const cached = readCache<UserSettings>(SETTINGS_CACHE_KEY);
   const [settings, setSettings] = useState<UserSettings | null>(cached);
@@ -32,34 +24,9 @@ export function useSettings() {
   const fetchSettings = useCallback(async () => {
     setError(null);
     try {
-      const { data, error: fetchError } = await insforge.database
-        .from('user_settings')
-        .select('id,daily_calories_goal,daily_protein_goal,daily_carbs_goal,daily_fat_goal,weekly_workout_goal,updated_at')
-        .limit(1);
-
-      if (fetchError) {
-        throw fetchError;
-      }
-
-      if (data && data.length > 0) {
-        const next = data[0] as UserSettings;
-        setSettings(next);
-        writeCache(SETTINGS_CACHE_KEY, next);
-      } else {
-        const { data: created, error: insertError } = await insforge.database
-          .from('user_settings')
-          .insert([DEFAULT_SETTINGS])
-          .select();
-
-        if (insertError) {
-          throw insertError;
-        }
-        if (created && created.length > 0) {
-          const next = created[0] as UserSettings;
-          setSettings(next);
-          writeCache(SETTINGS_CACHE_KEY, next);
-        }
-      }
+      const next = await apiRequest<UserSettings>('/api/settings');
+      setSettings(next);
+      writeCache(SETTINGS_CACHE_KEY, next);
     } catch (err) {
       const message =
         err instanceof Error
@@ -72,8 +39,30 @@ export function useSettings() {
   }, []);
 
   useEffect(() => {
-    void fetchSettings();
-  }, [fetchSettings]);
+    let active = true;
+    const loadInitial = async () => {
+      setError(null);
+      try {
+        const next = await apiRequest<UserSettings>('/api/settings');
+        if (!active) return;
+        setSettings(next);
+        writeCache(SETTINGS_CACHE_KEY, next);
+      } catch (err) {
+        if (!active) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron cargar los objetivos.';
+        setError(message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadInitial();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const updateSettings = useCallback(
     async (patch: Partial<UserSettingsPatch>): Promise<boolean> => {
@@ -91,23 +80,15 @@ export function useSettings() {
       setError(null);
 
       try {
-        const { data, error: updateError } = await insforge.database
-          .from('user_settings')
-          .update({
-            ...patch,
-            updated_at: optimistic.updated_at,
-          })
-          .eq('id', settings.id)
-          .select();
-
-        if (updateError) {
-          throw updateError;
-        }
-        if (data && data.length > 0) {
-          const saved = data[0] as UserSettings;
-          setSettings(saved);
-          writeCache(SETTINGS_CACHE_KEY, saved);
-        }
+        const saved = await apiRequest<UserSettings>(
+          `/api/settings/${encodeURIComponent(settings.id)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(patch),
+          }
+        );
+        setSettings(saved);
+        writeCache(SETTINGS_CACHE_KEY, saved);
         return true;
       } catch (err) {
         setSettings(previous);

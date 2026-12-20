@@ -8,7 +8,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('@insforge/sdk')) return 'insforge';
           if (id.includes('lucide-react')) return 'icons';
         },
       },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { apiRequest } from '../lib/api';
 import { readCache, writeCache } from '../lib/cache';
-import { insforge } from '../lib/insforge';
 import { deleteMedia } from '../lib/storage';
 import type {
   FoodLog,
@@ -163,27 +163,11 @@ export function useNutrition(initialDate?: string) {
   }, []);
 
   const fetchCatalog = useCallback(async () => {
-    const [ingRes, recRes, recIngRes] = await Promise.all([
-      insforge.database
-        .from('ingredients')
-        .select('id,name,brand,serving_size,serving_unit,calories,protein,fat,carbs,image_url,image_key,created_at')
-        .order('name', { ascending: true }),
-      insforge.database
-        .from('recipes')
-        .select('id,name,description,servings,total_calories,total_protein,total_fat,total_carbs,image_url,image_key,created_at')
-        .order('name', { ascending: true }),
-      insforge.database
-        .from('recipe_ingredients')
-        .select('id,recipe_id,ingredient_id,quantity'),
-    ]);
+    const data = await apiRequest<NutritionCatalogCache>('/api/nutrition/catalog');
 
-    if (ingRes.error) throw new Error(ingRes.error.message);
-    if (recRes.error) throw new Error(recRes.error.message);
-    if (recIngRes.error) throw new Error(recIngRes.error.message);
-
-    const nextIngredients = (ingRes.data ?? []) as Ingredient[];
-    const nextRecipes = (recRes.data ?? []) as Recipe[];
-    const nextRI = (recIngRes.data ?? []) as RecipeIngredient[];
+    const nextIngredients = data.ingredients ?? [];
+    const nextRecipes = data.recipes ?? [];
+    const nextRI = data.recipeIngredients ?? [];
 
     setIngredients(nextIngredients);
     setRecipes(nextRecipes);
@@ -205,14 +189,10 @@ export function useNutrition(initialDate?: string) {
       }
 
       try {
-        const { data, error: logsError } = await insforge.database
-          .from('food_logs')
-          .select('id,log_date,meal_type,entry_type,ingredient_id,recipe_id,name,quantity,calories,protein,fat,carbs,image_url,logged_at')
-          .eq('log_date', dateStr)
-          .order('logged_at', { ascending: true });
-
-        if (logsError) throw new Error(logsError.message);
-        syncLogsCache(dateStr, (data ?? []) as FoodLog[]);
+        const data = await apiRequest<FoodLog[]>(
+          `/api/food-logs?date=${encodeURIComponent(dateStr)}`
+        );
+        syncLogsCache(dateStr, data ?? []);
       } finally {
         setLogsLoading(false);
       }
@@ -339,7 +319,10 @@ export function useNutrition(initialDate?: string) {
 
       await Promise.all(
         updatesToPersist.map(({ id, patch }) =>
-          insforge.database.from('recipes').update(patch).eq('id', id)
+          apiRequest<Recipe>(`/api/recipes/${encodeURIComponent(id)}/totals`, {
+            method: 'PATCH',
+            body: JSON.stringify(patch),
+          })
         )
       );
     },
@@ -353,18 +336,10 @@ export function useNutrition(initialDate?: string) {
       setSaving(true);
       setError(null);
       try {
-        const { data, error: insertError } = await insforge.database
-          .from('food_logs')
-          .insert([payload])
-          .select();
-
-        if (insertError || !data || data.length === 0) {
-          throw new Error(
-            insertError?.message ?? 'No se pudo registrar el alimento'
-          );
-        }
-
-        const created = data[0] as FoodLog;
+        const created = await apiRequest<FoodLog>('/api/food-logs', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
         const existingForDate = logsByDateRef.current.get(created.log_date) ?? [];
         syncLogsCache(created.log_date, [...existingForDate, created]);
         return created;
@@ -462,12 +437,9 @@ export function useNutrition(initialDate?: string) {
     setError(null);
 
     try {
-      const { error: delError } = await insforge.database
-        .from('food_logs')
-        .delete()
-        .eq('id', id);
-
-      if (delError) throw new Error(delError.message);
+      await apiRequest<void>(`/api/food-logs/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
     } catch (err) {
       syncLogsCache(targetDate, prevLogs);
       const msg =
@@ -482,18 +454,10 @@ export function useNutrition(initialDate?: string) {
       setSaving(true);
       setError(null);
       try {
-        const { data, error: insertError } = await insforge.database
-          .from('ingredients')
-          .insert([input])
-          .select();
-
-        if (insertError || !data || data.length === 0) {
-          throw new Error(
-            insertError?.message ?? 'No se pudo crear el ingrediente'
-          );
-        }
-
-        const created = data[0] as Ingredient;
+        const created = await apiRequest<Ingredient>('/api/ingredients', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        });
         const next = [...catalogRef.current.ingredients, created].sort((a, b) =>
           a.name.localeCompare(b.name, 'es')
         );
@@ -521,19 +485,13 @@ export function useNutrition(initialDate?: string) {
       setSaving(true);
       setError(null);
       try {
-        const { data, error: updError } = await insforge.database
-          .from('ingredients')
-          .update(input)
-          .eq('id', id)
-          .select();
-
-        if (updError || !data || data.length === 0) {
-          throw new Error(
-            updError?.message ?? 'No se pudo actualizar el ingrediente'
-          );
-        }
-
-        const updated = data[0] as Ingredient;
+        const updated = await apiRequest<Ingredient>(
+          `/api/ingredients/${encodeURIComponent(id)}`,
+          {
+            method: 'PUT',
+            body: JSON.stringify(input),
+          }
+        );
         const nextIngredients = catalogRef.current.ingredients
           .map((item) => (item.id === id ? updated : item))
           .sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -576,12 +534,10 @@ export function useNutrition(initialDate?: string) {
       setSaving(true);
       setError(null);
       try {
-        const { error: delError } = await insforge.database
-          .from('ingredients')
-          .delete()
-          .eq('id', ingredient.id);
-
-        if (delError) throw new Error(delError.message);
+        await apiRequest<void>(
+          `/api/ingredients/${encodeURIComponent(ingredient.id)}`,
+          { method: 'DELETE' }
+        );
 
         const affectedRecipeIds = new Set(
           catalogRef.current.recipeIngredients
@@ -627,34 +583,13 @@ export function useNutrition(initialDate?: string) {
       setSaving(true);
       setError(null);
       try {
-        const { data, error: insertError } = await insforge.database
-          .from('recipes')
-          .insert([input])
-          .select();
-
-        if (insertError || !data || data.length === 0) {
-          throw new Error(
-            insertError?.message ?? 'No se pudo crear la receta'
-          );
-        }
-
-        const created = data[0] as Recipe;
-        let insertedItems: RecipeIngredient[] = [];
-
-        if (items.length > 0) {
-          const rows = items.map((item) => ({
-            recipe_id: created.id,
-            ingredient_id: item.ingredient_id,
-            quantity: item.quantity,
-          }));
-          const { data: riData, error: riError } = await insforge.database
-            .from('recipe_ingredients')
-            .insert(rows)
-            .select();
-
-          if (riError) throw new Error(riError.message);
-          insertedItems = (riData ?? []) as RecipeIngredient[];
-        }
+        const { recipe: created, items: insertedItems } = await apiRequest<{
+          recipe: Recipe;
+          items: RecipeIngredient[];
+        }>('/api/recipes', {
+          method: 'POST',
+          body: JSON.stringify({ recipe: input, items }),
+        });
 
         const nextRecipes = [...catalogRef.current.recipes, created].sort((a, b) =>
           a.name.localeCompare(b.name, 'es')
@@ -691,42 +626,13 @@ export function useNutrition(initialDate?: string) {
       setSaving(true);
       setError(null);
       try {
-        const { data, error: updError } = await insforge.database
-          .from('recipes')
-          .update(input)
-          .eq('id', id)
-          .select();
-
-        if (updError || !data || data.length === 0) {
-          throw new Error(
-            updError?.message ?? 'No se pudo actualizar la receta'
-          );
-        }
-
-        const updated = data[0] as Recipe;
-
-        const { error: delRiError } = await insforge.database
-          .from('recipe_ingredients')
-          .delete()
-          .eq('recipe_id', id);
-
-        if (delRiError) throw new Error(delRiError.message);
-
-        let insertedItems: RecipeIngredient[] = [];
-        if (items.length > 0) {
-          const rows = items.map((item) => ({
-            recipe_id: id,
-            ingredient_id: item.ingredient_id,
-            quantity: item.quantity,
-          }));
-          const { data: riData, error: insRiError } = await insforge.database
-            .from('recipe_ingredients')
-            .insert(rows)
-            .select();
-
-          if (insRiError) throw new Error(insRiError.message);
-          insertedItems = (riData ?? []) as RecipeIngredient[];
-        }
+        const { recipe: updated, items: insertedItems } = await apiRequest<{
+          recipe: Recipe;
+          items: RecipeIngredient[];
+        }>(`/api/recipes/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ recipe: input, items }),
+        });
 
         const nextRecipes = catalogRef.current.recipes
           .map((r) => (r.id === id ? updated : r))
@@ -761,19 +667,9 @@ export function useNutrition(initialDate?: string) {
     setSaving(true);
     setError(null);
     try {
-      const { error: delRiError } = await insforge.database
-        .from('recipe_ingredients')
-        .delete()
-        .eq('recipe_id', recipe.id);
-
-      if (delRiError) throw new Error(delRiError.message);
-
-      const { error: delError } = await insforge.database
-        .from('recipes')
-        .delete()
-        .eq('id', recipe.id);
-
-      if (delError) throw new Error(delError.message);
+      await apiRequest<void>(`/api/recipes/${encodeURIComponent(recipe.id)}`, {
+        method: 'DELETE',
+      });
 
       const nextRecipes = catalogRef.current.recipes.filter((r) => r.id !== recipe.id);
       const nextRI = catalogRef.current.recipeIngredients.filter(

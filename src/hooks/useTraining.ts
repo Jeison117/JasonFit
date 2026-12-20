@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { apiRequest } from '../lib/api';
 import { readCache, writeCache } from '../lib/cache';
-import { insforge } from '../lib/insforge';
 import type { Routine, WeeklyPlan, WorkoutLog } from '../types/database';
 
 export interface StreakStats {
@@ -190,30 +190,13 @@ export function useTraining(weeklyWorkoutGoal = 4) {
     setError(null);
     try {
       const oneYearAgo = addDays(toLocalDateString(), -365);
-      const [routinesRes, planRes, logsRes] = await Promise.all([
-        insforge.database
-          .from('routines')
-          .select('id,name,description,category,estimated_minutes,video_url,exercises,created_at,updated_at')
-          .order('created_at', { ascending: true }),
-        insforge.database
-          .from('weekly_plan')
-          .select('id,day_of_week,routine_id,is_rest_day,notes')
-          .order('day_of_week', { ascending: true }),
-        insforge.database
-          .from('workout_logs')
-          .select('id,log_date,routine_id,routine_name,duration_minutes,exercises_completed,notes,completed_at')
-          .gte('log_date', oneYearAgo)
-          .order('log_date', { ascending: false })
-          .order('completed_at', { ascending: false }),
-      ]);
+      const data = await apiRequest<TrainingCachePayload>(
+        `/api/training?from=${encodeURIComponent(oneYearAgo)}`
+      );
 
-      if (routinesRes.error) throw routinesRes.error;
-      if (planRes.error) throw planRes.error;
-      if (logsRes.error) throw logsRes.error;
-
-      const nextRoutines = (routinesRes.data as Routine[]) ?? [];
-      const nextPlan = (planRes.data as WeeklyPlan[]) ?? [];
-      const nextLogs = (logsRes.data as WorkoutLog[]) ?? [];
+      const nextRoutines = data.routines ?? [];
+      const nextPlan = data.weeklyPlan ?? [];
+      const nextLogs = data.workoutLogs ?? [];
 
       setRoutines(nextRoutines);
       setWeeklyPlan(nextPlan);
@@ -229,28 +212,56 @@ export function useTraining(weeklyWorkoutGoal = 4) {
   }, [persist]);
 
   useEffect(() => {
-    void fetchAll(!cached);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchAll]);
+    let active = true;
+    const loadInitial = async () => {
+      setError(null);
+      try {
+        const oneYearAgo = addDays(toLocalDateString(), -365);
+        const data = await apiRequest<TrainingCachePayload>(
+          `/api/training?from=${encodeURIComponent(oneYearAgo)}`
+        );
+        if (!active) return;
+        const nextRoutines = data.routines ?? [];
+        const nextPlan = data.weeklyPlan ?? [];
+        const nextLogs = data.workoutLogs ?? [];
+
+        setRoutines(nextRoutines);
+        setWeeklyPlan(nextPlan);
+        setWorkoutLogs(nextLogs);
+        persist({
+          routines: nextRoutines,
+          weeklyPlan: nextPlan,
+          workoutLogs: nextLogs,
+        });
+      } catch (err) {
+        if (!active) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron cargar los datos de entrenamiento.';
+        setError(message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadInitial();
+    return () => {
+      active = false;
+    };
+  }, [persist]);
 
   const createRoutine = useCallback(async (input: RoutineInput): Promise<Routine> => {
     const payload = {
       name: input.name.trim(),
-      description: null,
-      category: null,
       estimated_minutes: Math.max(1, Math.round(input.estimated_minutes || 45)),
       video_url: input.video_url?.trim() || null,
-      exercises: [],
     };
 
-    const { data, error: insertError } = await insforge.database
-      .from('routines')
-      .insert([payload])
-      .select()
-      .single();
+    const created = await apiRequest<Routine>('/api/routines', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
 
-    if (insertError) throw insertError;
-    const created = data as Routine;
     const next = [...stateRef.current.routines, created];
     setRoutines(next);
     persist({ routines: next });
@@ -259,24 +270,21 @@ export function useTraining(weeklyWorkoutGoal = 4) {
 
   const updateRoutine = useCallback(
     async (id: string, input: Partial<RoutineInput>): Promise<Routine> => {
-      const payload: Record<string, unknown> = {
-        updated_at: new Date().toISOString(),
-      };
+      const payload: Record<string, unknown> = {};
       if (input.name !== undefined) payload.name = input.name.trim();
       if (input.estimated_minutes !== undefined)
         payload.estimated_minutes = Math.max(1, Math.round(input.estimated_minutes));
       if (input.video_url !== undefined)
         payload.video_url = input.video_url?.trim() || null;
 
-      const { data, error: updateError } = await insforge.database
-        .from('routines')
-        .update(payload)
-        .eq('id', id)
-        .select()
-        .single();
+      const updated = await apiRequest<Routine>(
+        `/api/routines/${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }
+      );
 
-      if (updateError) throw updateError;
-      const updated = data as Routine;
       const next = stateRef.current.routines.map((r) => (r.id === id ? updated : r));
       setRoutines(next);
       persist({ routines: next });
@@ -298,12 +306,9 @@ export function useTraining(weeklyWorkoutGoal = 4) {
     persist({ routines: nextRoutines, weeklyPlan: nextPlan });
 
     try {
-      const { error: delError } = await insforge.database
-        .from('routines')
-        .delete()
-        .eq('id', id);
-
-      if (delError) throw delError;
+      await apiRequest<void>(`/api/routines/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
     } catch (err) {
       setRoutines(prevRoutines);
       setWeeklyPlan(prevPlan);
@@ -333,44 +338,34 @@ export function useTraining(weeklyWorkoutGoal = 4) {
         );
         setWeeklyPlan(nextOptimistic);
         persist({ weeklyPlan: nextOptimistic });
-
-        try {
-          const { data, error: updError } = await insforge.database
-            .from('weekly_plan')
-            .update(payload)
-            .eq('day_of_week', dayOfWeek)
-            .select()
-            .single();
-
-          if (updError) throw updError;
-          const updated = data as WeeklyPlan;
-          const next = stateRef.current.weeklyPlan.map((d) =>
-            d.day_of_week === dayOfWeek ? updated : d
-          );
-          setWeeklyPlan(next);
-          persist({ weeklyPlan: next });
-          return updated;
-        } catch (err) {
-          setWeeklyPlan(prevPlan);
-          persist({ weeklyPlan: prevPlan });
-          throw err;
-        }
       }
 
-      const { data, error: insError } = await insforge.database
-        .from('weekly_plan')
-        .insert([{ day_of_week: dayOfWeek, ...payload }])
-        .select()
-        .single();
+      try {
+        const updated = await apiRequest<WeeklyPlan>(
+          `/api/weekly-plan/${dayOfWeek}`,
+          {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          }
+        );
 
-      if (insError) throw insError;
-      const inserted = data as WeeklyPlan;
-      const next = [...stateRef.current.weeklyPlan, inserted].sort(
-        (a, b) => a.day_of_week - b.day_of_week
-      );
-      setWeeklyPlan(next);
-      persist({ weeklyPlan: next });
-      return inserted;
+        const next = existing
+          ? stateRef.current.weeklyPlan.map((d) =>
+              d.day_of_week === dayOfWeek ? updated : d
+            )
+          : [...stateRef.current.weeklyPlan, updated].sort(
+              (a, b) => a.day_of_week - b.day_of_week
+            );
+        setWeeklyPlan(next);
+        persist({ weeklyPlan: next });
+        return updated;
+      } catch (err) {
+        if (existing) {
+          setWeeklyPlan(prevPlan);
+          persist({ weeklyPlan: prevPlan });
+        }
+        throw err;
+      }
     },
     [persist]
   );
@@ -381,18 +376,14 @@ export function useTraining(weeklyWorkoutGoal = 4) {
       routine_id: input.routine_id,
       routine_name: input.routine_name.trim() || 'Entrenamiento libre',
       duration_minutes: Math.max(1, Math.round(input.duration_minutes || 30)),
-      exercises_completed: [],
       notes: input.notes?.trim() || null,
     };
 
-    const { data, error: insError } = await insforge.database
-      .from('workout_logs')
-      .insert([payload])
-      .select()
-      .single();
+    const created = await apiRequest<WorkoutLog>('/api/workout-logs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
 
-    if (insError) throw insError;
-    const created = data as WorkoutLog;
     const next = [created, ...stateRef.current.workoutLogs].sort((a, b) =>
       b.log_date.localeCompare(a.log_date)
     );
@@ -408,12 +399,9 @@ export function useTraining(weeklyWorkoutGoal = 4) {
     persist({ workoutLogs: next });
 
     try {
-      const { error: delError } = await insforge.database
-        .from('workout_logs')
-        .delete()
-        .eq('id', id);
-
-      if (delError) throw delError;
+      await apiRequest<void>(`/api/workout-logs/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
     } catch (err) {
       setWorkoutLogs(prev);
       persist({ workoutLogs: prev });
