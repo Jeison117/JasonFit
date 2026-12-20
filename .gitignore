@@ -39,3 +39,11 @@ dist-ssr
 .roo
 .trae
 .windsurf
+
+# Cloudflare Worker
+worker/node_modules
+worker/.wrangler
+worker/.cf
+worker/.cloudflare
+.env.worker.local
+worker/.dev.vars
