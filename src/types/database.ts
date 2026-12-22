@@ -8,6 +8,7 @@ export interface ExerciseItem {
   sets: number;
   reps: string;
   weight?: number | null;
+  duration_seconds?: number | null;
   rest_seconds?: number | null;
   video_url?: string | null;
   notes?: string | null;

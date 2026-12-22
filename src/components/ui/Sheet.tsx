@@ -54,20 +54,20 @@ export function Sheet({
       />
 
       {/* Sheet container */}
-      <div className="relative z-10 w-full max-w-md bg-surface rounded-t-sheet shadow-sheet flex flex-col max-h-[90dvh] pb-safe animate-sheet-up">
+      <div className="relative z-10 w-full max-w-md bg-surface rounded-t-sheet shadow-sheet flex flex-col max-h-[92dvh] pb-safe animate-sheet-up">
         {/* Drag indicator */}
-        <div className="flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+        <div className="flex justify-center pt-2 pb-0.5 shrink-0" aria-hidden="true">
           <div className="h-1 w-9 rounded-full bg-hairline" />
         </div>
 
         {/* Sticky header */}
-        <div className="flex items-start justify-between gap-3 px-5 pt-2 pb-3.5 border-b border-hairline shrink-0">
+        <div className="flex items-start justify-between gap-3 px-4 pt-1.5 pb-2.5 border-b border-hairline shrink-0">
           <div className="min-w-0">
-            <h2 className="font-sans text-xl font-semibold leading-tight text-ink tracking-[-0.02em]">
+            <h2 className="font-sans text-lg font-semibold leading-tight text-ink tracking-[-0.02em]">
               {title}
             </h2>
             {description && (
-              <p className="mt-0.5 text-sm text-stone">{description}</p>
+              <p className="mt-0.5 text-xs text-stone">{description}</p>
             )}
           </div>
           <button
@@ -81,11 +81,11 @@ export function Sheet({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-4 py-3">{children}</div>
 
         {/* Optional footer */}
         {footer && (
-          <div className="px-5 py-3.5 border-t border-hairline bg-surface shrink-0">
+          <div className="px-4 py-3 border-t border-hairline bg-surface shrink-0">
             {footer}
           </div>
         )}

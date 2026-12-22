@@ -20,6 +20,7 @@ export default defineConfig({
       MEDIA: bindings.r2({
         name: 'jasonfit-media',
       }),
+      AI: bindings.ai(),
       ALLOWED_ORIGINS: bindings.text(
         'https://jasonfit.vercel.app,http://localhost:5173,http://localhost:4173'
       ),

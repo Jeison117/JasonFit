@@ -22,11 +22,11 @@ export function Input({
   const inputId = id ?? generatedId;
 
   return (
-    <div className="w-full space-y-1.5">
+    <div className="w-full space-y-1">
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-ink"
+          className="block text-xs font-medium text-ink/90"
         >
           {label}
         </label>
@@ -35,7 +35,7 @@ export function Input({
         <input
           id={inputId}
           className={[
-            'w-full min-h-[46px] rounded-xl bg-surface px-3.5 py-2.5 text-base text-ink',
+            'w-full min-h-[44px] rounded-xl bg-surface px-3 py-2 text-base text-ink',
             'border transition-colors duration-150 placeholder:text-stone/70',
             error
               ? 'border-danger focus:border-danger'
@@ -51,7 +51,7 @@ export function Input({
           {...props}
         />
         {unit && (
-          <span className="pointer-events-none absolute right-3.5 text-xs font-mono text-stone select-none">
+          <span className="pointer-events-none absolute right-3 text-xs font-mono text-stone select-none">
             {unit}
           </span>
         )}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button, Input, PhotoUpload, Sheet } from '../../components/ui';
 import type { IngredientInput } from '../../hooks/useNutrition';
 import { deleteMedia, uploadMedia } from '../../lib/storage';
@@ -37,36 +37,43 @@ export function IngredientFormSheet({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevIngredient, setPrevIngredient] = useState<Ingredient | null>(
+    ingredient
+  );
 
-  useEffect(() => {
-    if (!open) return;
-    setFormError(null);
-    setUploadError(null);
+  if (open !== prevOpen || ingredient !== prevIngredient) {
+    setPrevOpen(open);
+    setPrevIngredient(ingredient);
+    if (open) {
+      setFormError(null);
+      setUploadError(null);
 
-    if (ingredient) {
-      setName(ingredient.name);
-      setBrand(ingredient.brand ?? '');
-      setServingSize(String(ingredient.serving_size));
-      setServingUnit(ingredient.serving_unit || 'g');
-      setCalories(String(ingredient.calories));
-      setProtein(String(ingredient.protein));
-      setCarbs(String(ingredient.carbs));
-      setFat(String(ingredient.fat));
-      setImageUrl(ingredient.image_url);
-      setImageKey(ingredient.image_key);
-    } else {
-      setName('');
-      setBrand('');
-      setServingSize('100');
-      setServingUnit('g');
-      setCalories('');
-      setProtein('0');
-      setCarbs('0');
-      setFat('0');
-      setImageUrl(null);
-      setImageKey(null);
+      if (ingredient) {
+        setName(ingredient.name);
+        setBrand(ingredient.brand ?? '');
+        setServingSize(String(ingredient.serving_size));
+        setServingUnit(ingredient.serving_unit || 'g');
+        setCalories(String(ingredient.calories));
+        setProtein(String(ingredient.protein));
+        setCarbs(String(ingredient.carbs));
+        setFat(String(ingredient.fat));
+        setImageUrl(ingredient.image_url);
+        setImageKey(ingredient.image_key);
+      } else {
+        setName('');
+        setBrand('');
+        setServingSize('100');
+        setServingUnit('g');
+        setCalories('');
+        setProtein('0');
+        setCarbs('0');
+        setFat('0');
+        setImageUrl(null);
+        setImageKey(null);
+      }
     }
-  }, [open, ingredient]);
+  }
 
   const handlePhotoSelect = async (file: File) => {
     setUploading(true);
@@ -173,9 +180,10 @@ export function IngredientFormSheet({
         </div>
       }
     >
-      <form id="ingredient-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="ingredient-form" onSubmit={handleSubmit} className="space-y-3">
         <PhotoUpload
-          label="Foto del alimento (opcional)"
+          compact
+          label="Foto (opcional)"
           value={imageUrl}
           onFileSelect={handlePhotoSelect}
           onRemove={handlePhotoRemove}
@@ -183,70 +191,68 @@ export function IngredientFormSheet({
           error={uploadError ?? undefined}
         />
 
-        <Input
-          label="Nombre"
-          placeholder="Ej. Pechuga de pollo, Avena"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-
-        <Input
-          label="Marca (opcional)"
-          placeholder="Ej. Quaker, Genérico"
-          value={brand}
-          onChange={(e) => setBrand(e.target.value)}
-        />
-
-        <div className="space-y-1.5">
-          <div className="grid grid-cols-2 gap-2.5">
-            <Input
-              label="Porción"
-              type="number"
-              min="0.1"
-              step="0.1"
-              numeric
-              value={servingSize}
-              onChange={(e) => setServingSize(e.target.value)}
-              required
-            />
-            <div className="space-y-1.5">
-              <label
-                htmlFor="ingredient-unit"
-                className="block text-sm font-medium text-ink"
-              >
-                Unidad
-              </label>
-              <select
-                id="ingredient-unit"
-                value={servingUnit}
-                onChange={(e) => setServingUnit(e.target.value)}
-                className="w-full min-h-[46px] rounded-xl border border-hairline bg-surface px-3.5 py-2.5 text-base text-ink focus:border-ink focus:outline-none"
-              >
-                {SERVING_UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Input
+            label="Nombre"
+            placeholder="Ej. Pechuga de pollo"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+          <Input
+            label="Marca (opc.)"
+            placeholder="Ej. Quaker, Genérico"
+            value={brand}
+            onChange={(e) => setBrand(e.target.value)}
+          />
         </div>
 
-        <Input
-          label="Calorías"
-          type="number"
-          min="0"
-          step="1"
-          numeric
-          unit="kcal"
-          placeholder="0"
-          value={calories}
-          onChange={(e) => setCalories(e.target.value)}
-          required
-        />
+        <div className="grid grid-cols-3 gap-2">
+          <Input
+            label="Porción"
+            type="number"
+            min="0.1"
+            step="0.1"
+            numeric
+            value={servingSize}
+            onChange={(e) => setServingSize(e.target.value)}
+            required
+          />
+          <div className="space-y-1">
+            <label
+              htmlFor="ingredient-unit"
+              className="block text-xs font-medium text-ink/90"
+            >
+              Unidad
+            </label>
+            <select
+              id="ingredient-unit"
+              value={servingUnit}
+              onChange={(e) => setServingUnit(e.target.value)}
+              className="w-full min-h-[44px] rounded-xl border border-hairline bg-surface px-2.5 py-2 text-base text-ink focus:border-ink focus:outline-none"
+            >
+              {SERVING_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Input
+            label="Calorías"
+            type="number"
+            min="0"
+            step="1"
+            numeric
+            unit="kcal"
+            placeholder="0"
+            value={calories}
+            onChange={(e) => setCalories(e.target.value)}
+            required
+          />
+        </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           <Input
             label="Proteína"
             type="number"

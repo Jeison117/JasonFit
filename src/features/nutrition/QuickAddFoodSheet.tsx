@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { BookOpen, Flame, Search, Utensils } from 'lucide-react';
 import { Button, Input, Sheet, Tabs } from '../../components/ui';
 import type { QuickFoodInput } from '../../hooks/useNutrition';
@@ -63,43 +63,39 @@ export function QuickAddFoodSheet({
   const [quickCarbs, setQuickCarbs] = useState('0');
   const [quickFat, setQuickFat] = useState('0');
   const [formError, setFormError] = useState<string | null>(null);
+  const resetKey = `${open ? '1' : '0'}|${defaultMealType}|${initialMode}|${preselectedIngredient?.id ?? ''}|${preselectedRecipe?.id ?? ''}`;
+  const [prevKey, setPrevKey] = useState(resetKey);
 
-  useEffect(() => {
-    if (!open) return;
-    setMealType(defaultMealType);
-    setFormError(null);
-    setSearch('');
+  if (resetKey !== prevKey) {
+    setPrevKey(resetKey);
+    if (open) {
+      setMealType(defaultMealType);
+      setFormError(null);
+      setSearch('');
 
-    if (preselectedIngredient) {
-      setMode('ingredient');
-      setSelectedIngredientId(preselectedIngredient.id);
-      setIngredientQty('1');
-    } else if (preselectedRecipe) {
-      setMode('recipe');
-      setSelectedRecipeId(preselectedRecipe.id);
-      setRecipeServings('1');
-    } else {
-      setMode(initialMode);
-      setSelectedIngredientId(ingredients[0]?.id ?? '');
-      setSelectedRecipeId(recipes[0]?.id ?? '');
-      setIngredientQty('1');
-      setRecipeServings('1');
+      if (preselectedIngredient) {
+        setMode('ingredient');
+        setSelectedIngredientId(preselectedIngredient.id);
+        setIngredientQty('1');
+      } else if (preselectedRecipe) {
+        setMode('recipe');
+        setSelectedRecipeId(preselectedRecipe.id);
+        setRecipeServings('1');
+      } else {
+        setMode(initialMode);
+        setSelectedIngredientId(ingredients[0]?.id ?? '');
+        setSelectedRecipeId(recipes[0]?.id ?? '');
+        setIngredientQty('1');
+        setRecipeServings('1');
+      }
+
+      setQuickName('');
+      setQuickCalories('');
+      setQuickProtein('0');
+      setQuickCarbs('0');
+      setQuickFat('0');
     }
-
-    setQuickName('');
-    setQuickCalories('');
-    setQuickProtein('0');
-    setQuickCarbs('0');
-    setQuickFat('0');
-    // Only reset form state when the sheet opens or its target context changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    open,
-    defaultMealType,
-    initialMode,
-    preselectedIngredient?.id,
-    preselectedRecipe?.id,
-  ]);
+  }
 
   const filteredIngredients = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -220,7 +216,7 @@ export function QuickAddFoodSheet({
         </div>
       }
     >
-      <form id="quick-add-food-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="quick-add-food-form" onSubmit={handleSubmit} className="space-y-3">
         <div className="space-y-1.5">
           <span className="block text-sm font-medium text-ink">Comida</span>
           <div className="grid grid-cols-4 gap-1.5">
@@ -323,7 +319,7 @@ export function QuickAddFoodSheet({
             )}
 
             {selectedIngredient && (
-              <div className="rounded-card border border-hairline bg-subtle/40 p-3.5 space-y-3">
+              <div className="rounded-card border border-hairline bg-subtle/40 p-3 space-y-2.5">
                 <Input
                   label={`Cantidad (porciones de ${selectedIngredient.serving_size} ${selectedIngredient.serving_unit})`}
                   type="number"
@@ -403,7 +399,7 @@ export function QuickAddFoodSheet({
             )}
 
             {selectedRecipe && (
-              <div className="rounded-card border border-hairline bg-subtle/40 p-3.5 space-y-3">
+              <div className="rounded-card border border-hairline bg-subtle/40 p-3 space-y-2.5">
                 <Input
                   label="Porciones a registrar"
                   type="number"
@@ -438,26 +434,30 @@ export function QuickAddFoodSheet({
 
         {mode === 'quick' && (
           <div className="space-y-3">
-            <Input
-              label="Nombre"
-              placeholder="Ej. Café con leche, Empanada…"
-              value={quickName}
-              onChange={(e) => setQuickName(e.target.value)}
-              required
-            />
-            <Input
-              label="Calorías"
-              type="number"
-              min="0"
-              step="1"
-              numeric
-              unit="kcal"
-              placeholder="0"
-              value={quickCalories}
-              onChange={(e) => setQuickCalories(e.target.value)}
-              required
-            />
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <Input
+                  label="Nombre"
+                  placeholder="Ej. Café con leche…"
+                  value={quickName}
+                  onChange={(e) => setQuickName(e.target.value)}
+                  required
+                />
+              </div>
+              <Input
+                label="Calorías"
+                type="number"
+                min="0"
+                step="1"
+                numeric
+                unit="kcal"
+                placeholder="0"
+                value={quickCalories}
+                onChange={(e) => setQuickCalories(e.target.value)}
+                required
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
               <Input
                 label="Proteína"
                 type="number"

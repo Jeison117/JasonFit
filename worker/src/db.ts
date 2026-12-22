@@ -130,6 +130,17 @@ export function sanitizeExercises(raw: unknown): ExerciseItem[] {
     const id = toNullableString(item.id) ?? crypto.randomUUID();
     const sets = Math.max(1, Math.round(toFiniteNumber(item.sets, 1)));
     const reps = typeof item.reps === 'string' ? item.reps.trim() : '';
+    const duration_seconds =
+      item.duration_seconds !== undefined &&
+      item.duration_seconds !== null &&
+      item.duration_seconds !== ''
+        ? (() => {
+            const parsedDuration = Math.round(
+              toFiniteNumber(item.duration_seconds, 0)
+            );
+            return parsedDuration > 0 ? parsedDuration : null;
+          })()
+        : null;
     const rest_seconds = Math.max(0, Math.round(toFiniteNumber(item.rest_seconds, 15)));
     const video_url = toNullableString(item.video_url);
     const weight =
@@ -144,6 +155,7 @@ export function sanitizeExercises(raw: unknown): ExerciseItem[] {
       sets,
       reps,
       weight,
+      duration_seconds,
       rest_seconds,
       video_url,
       notes,

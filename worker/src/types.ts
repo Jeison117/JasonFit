@@ -8,6 +8,7 @@ export interface ExerciseItem {
   sets: number;
   reps: string;
   weight?: number | null;
+  duration_seconds?: number | null;
   rest_seconds?: number | null;
   video_url?: string | null;
   notes?: string | null;
@@ -116,9 +117,18 @@ export interface FoodLog {
   logged_at: string;
 }
 
+export interface WorkersAiBinding {
+  run(
+    model: string,
+    inputs: Record<string, unknown>,
+    options?: { returnRawResponse?: boolean }
+  ): Promise<unknown>;
+}
+
 export interface Env {
   DB: D1Database;
   MEDIA: R2Bucket;
+  AI: WorkersAiBinding;
   ALLOWED_ORIGINS?: string;
   API_KEY: string;
 }

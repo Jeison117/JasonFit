@@ -14,6 +14,7 @@ import {
   handleGetMedia,
   handleUploadMedia,
 } from './media.ts';
+import { handleTts } from './tts.ts';
 import type {
   EntryType,
   Env,
@@ -147,6 +148,11 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   const authorized = await verifyApiKey(request, env);
   if (!authorized) {
     return json({ error: 'No autorizado' }, 401);
+  }
+
+  // Text-to-Speech (Workers AI + R2 cache)
+  if (method === 'POST' && pathname === '/api/tts') {
+    return handleTts(request, env, corsHeaders, json);
   }
 
   // Media write/delete

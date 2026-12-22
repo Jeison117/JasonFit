@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button, Input, PhotoUpload, Sheet } from '../../components/ui';
 import type {
@@ -49,6 +49,9 @@ export function RecipeBuilderSheet({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const recipeId = recipe?.id ?? null;
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevRecipeId, setPrevRecipeId] = useState<string | null>(recipeId);
 
   const ingredientMap = useMemo(() => {
     const map = new Map<string, Ingredient>();
@@ -58,36 +61,37 @@ export function RecipeBuilderSheet({
     return map;
   }, [ingredients]);
 
-  useEffect(() => {
-    if (!open) return;
-    setFormError(null);
-    setUploadError(null);
+  if (open !== prevOpen || recipeId !== prevRecipeId) {
+    setPrevOpen(open);
+    setPrevRecipeId(recipeId);
+    if (open) {
+      setFormError(null);
+      setUploadError(null);
 
-    if (recipe) {
-      setName(recipe.name);
-      setDescription(recipe.description ?? '');
-      setServings(String(recipe.servings || 1));
-      setImageUrl(recipe.image_url);
-      setImageKey(recipe.image_key);
-      setRows(
-        existingItems.map((ri) => ({
-          ingredient_id: ri.ingredient_id,
-          quantity: String(ri.quantity),
-        }))
-      );
-    } else {
-      setName('');
-      setDescription('');
-      setServings('1');
-      setImageUrl(null);
-      setImageKey(null);
-      setRows([]);
+      if (recipe) {
+        setName(recipe.name);
+        setDescription(recipe.description ?? '');
+        setServings(String(recipe.servings || 1));
+        setImageUrl(recipe.image_url);
+        setImageKey(recipe.image_key);
+        setRows(
+          existingItems.map((ri) => ({
+            ingredient_id: ri.ingredient_id,
+            quantity: String(ri.quantity),
+          }))
+        );
+      } else {
+        setName('');
+        setDescription('');
+        setServings('1');
+        setImageUrl(null);
+        setImageKey(null);
+        setRows([]);
+      }
+
+      setPickerIngredientId(ingredients[0]?.id ?? '');
     }
-
-    setPickerIngredientId(ingredients[0]?.id ?? '');
-    // Only reset builder state when opening or switching the target recipe
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, recipe?.id]);
+  }
 
   const totals = useMemo(() => {
     let calories = 0;
@@ -271,10 +275,11 @@ export function RecipeBuilderSheet({
       <form
         id="recipe-builder-form"
         onSubmit={handleSubmit}
-        className="space-y-4"
+        className="space-y-3"
       >
         <PhotoUpload
-          label="Foto de la receta (opcional)"
+          compact
+          label="Foto (opcional)"
           value={imageUrl}
           onFileSelect={handlePhotoSelect}
           onRemove={handlePhotoRemove}
@@ -282,21 +287,14 @@ export function RecipeBuilderSheet({
           error={uploadError ?? undefined}
         />
 
-        <Input
-          label="Nombre de la receta"
-          placeholder="Ej. Bowl de pollo y arroz"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           <div className="col-span-2">
             <Input
-              label="Descripción (opcional)"
-              placeholder="Notas o preparación breve"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              label="Nombre de la receta"
+              placeholder="Ej. Bowl de pollo y arroz"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
             />
           </div>
           <Input
@@ -310,6 +308,13 @@ export function RecipeBuilderSheet({
             required
           />
         </div>
+
+        <Input
+          label="Descripción (opcional)"
+          placeholder="Notas o preparación breve"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
 
         <div className="space-y-2">
           <span className="block text-sm font-medium text-ink">
@@ -327,7 +332,7 @@ export function RecipeBuilderSheet({
                 aria-label="Seleccionar ingrediente"
                 value={pickerIngredientId}
                 onChange={(e) => setPickerIngredientId(e.target.value)}
-                className="flex-1 min-h-[46px] rounded-xl border border-hairline bg-surface px-3 py-2 text-base text-ink focus:border-ink focus:outline-none"
+                className="flex-1 min-h-[44px] rounded-xl border border-hairline bg-surface px-3 py-2 text-base text-ink focus:border-ink focus:outline-none"
               >
                 {ingredients.map((ing) => (
                   <option key={ing.id} value={ing.id}>
