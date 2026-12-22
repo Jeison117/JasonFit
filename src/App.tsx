@@ -20,6 +20,7 @@ import {
   type ActiveWorkoutSession,
 } from './features/training';
 import { useSettings } from './hooks/useSettings';
+import { unlockIosAudio } from './lib/audio';
 import type { Routine } from './types/database';
 
 export function App() {
@@ -48,6 +49,7 @@ export function App() {
 
   const handleStartGuidedWorkout = (routine: Routine) => {
     if (routine.exercises.length === 0) return;
+    unlockIosAudio();
     const next = createActiveWorkoutSession(routine);
     saveActiveWorkoutSession(next);
     setActiveGuidedSession(next);

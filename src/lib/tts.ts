@@ -1,4 +1,9 @@
 import { getApiBaseUrl, getApiKey } from './api';
+import {
+  getSharedAudioContext,
+  playMp3ViaHtmlAudio,
+  stopHtmlAudioPlayback,
+} from './audio';
 
 const audioCache = new Map<string, ArrayBuffer>();
 const inflightRequests = new Map<string, Promise<ArrayBuffer | null>>();
@@ -103,6 +108,8 @@ export function stopVoicePlayback(): void {
     }
   }
 
+  stopHtmlAudioPlayback();
+
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -139,35 +146,49 @@ function speakWithWebSpeechFallback(text: string): void {
 
 export async function speakVoiceCue(
   text: string,
-  audioCtx: AudioContext | null
+  audioCtx?: AudioContext | null
 ): Promise<void> {
   const normalized = normalizePhrase(text);
   if (!normalized) return;
 
   stopVoicePlayback();
 
+  const ctx = audioCtx ?? getSharedAudioContext();
   const buffer = await fetchTtsAudio(normalized);
-  if (buffer && audioCtx) {
-    try {
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-      }
-      const decoded = await audioCtx.decodeAudioData(buffer.slice(0));
-      const source = audioCtx.createBufferSource();
-      source.buffer = decoded;
-      source.connect(audioCtx.destination);
-      activeSource = source;
-      source.onended = () => {
-        if (activeSource === source) {
-          activeSource = null;
+
+  if (buffer) {
+    // 1. Primary path: Web Audio API (lowest latency and shared AudioContext)
+    if (ctx) {
+      try {
+        if ((ctx.state as string) !== 'running') {
+          await ctx.resume().catch(() => {});
         }
-      };
-      source.start(0);
+        if ((ctx.state as string) === 'running') {
+          const decoded = await ctx.decodeAudioData(buffer.slice(0));
+          const source = ctx.createBufferSource();
+          source.buffer = decoded;
+          source.connect(ctx.destination);
+          activeSource = source;
+          source.onended = () => {
+            if (activeSource === source) {
+              activeSource = null;
+            }
+          };
+          source.start(0);
+          return;
+        }
+      } catch {
+        // Fall through to HTMLAudioElement fallback
+      }
+    }
+
+    // 2. Fallback path for iOS Safari / interrupted AudioContext: persistent <audio playsInline>
+    const played = await playMp3ViaHtmlAudio(buffer);
+    if (played) {
       return;
-    } catch {
-      // Fallback to Web Speech API
     }
   }
 
+  // 3. Final fallback: browser Web Speech API
   speakWithWebSpeechFallback(normalized);
 }

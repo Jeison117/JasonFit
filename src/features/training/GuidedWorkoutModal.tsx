@@ -14,6 +14,12 @@ import {
   type LogWorkoutInput,
 } from '../../hooks/useTraining';
 import {
+  getSharedAudioContext,
+  isAudioUnlocked,
+  subscribeAudioState,
+  unlockIosAudio,
+} from '../../lib/audio';
+import {
   preloadVoiceCues,
   speakVoiceCue,
   stopVoicePlayback,
@@ -235,6 +241,9 @@ export function GuidedWorkoutModal({
   onCloseCompleted,
 }: GuidedWorkoutModalProps) {
   const [muted, setMuted] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() =>
+    isAudioUnlocked()
+  );
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [now, setNow] = useState<number>(() => Date.now());
   const [summary, setSummary] = useState<WorkoutSummary | null>(null);
@@ -243,7 +252,6 @@ export function GuidedWorkoutModal({
   );
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const phaseEndFiredForRef = useRef<number | null>(null);
   const lastCountdownKeyRef = useRef<string | null>(null);
   const completionTriggeredRef = useRef(false);
@@ -251,27 +259,42 @@ export function GuidedWorkoutModal({
   const completionSpokenRef = useRef(false);
 
   const getAudioContext = useCallback((): AudioContext | null => {
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtx();
-      }
-      if (audioCtxRef.current.state === 'suspended') {
-        void audioCtxRef.current.resume();
-      }
-      return audioCtxRef.current;
-    } catch {
-      return null;
-    }
+    return getSharedAudioContext();
   }, []);
 
   const unlockAudio = useCallback(() => {
-    getAudioContext();
-  }, [getAudioContext]);
+    unlockIosAudio();
+  }, []);
+
+  useEffect(() => {
+    return subscribeAudioState(setAudioUnlocked);
+  }, []);
+
+  const isSessionAudioActive = Boolean(session) && !summary && !muted;
+
+  useEffect(() => {
+    if (!isSessionAudioActive) return;
+
+    const handlePointerDown = () => {
+      if (!isAudioUnlocked()) {
+        unlockIosAudio();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        getSharedAudioContext();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isSessionAudioActive]);
 
   const playCountdownTickBeep = useCallback(() => {
     if (!muted) {
@@ -931,6 +954,23 @@ export function GuidedWorkoutModal({
         tone="terracotta"
         size="sm"
       />
+
+      {!muted && !audioUnlocked && (
+        <div className="px-4 pt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              unlockIosAudio();
+              setAudioUnlocked(isAudioUnlocked());
+              playCountdownTickBeep();
+            }}
+            className="min-h-[44px] px-4 rounded-xl bg-subtle border border-hairline text-xs font-medium text-ink inline-flex items-center gap-2 hover:bg-surface active:scale-[0.98] transition-all"
+          >
+            <Volume2 className="w-4 h-4 text-terracotta shrink-0" strokeWidth={1.75} />
+            <span>Tocar para activar audio</span>
+          </button>
+        </div>
+      )}
 
       {/* Body */}
       <main className="flex-1 overflow-y-auto px-4 py-6 flex flex-col">
