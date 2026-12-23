@@ -139,6 +139,7 @@ export function WeeklyPlanner({ weeklyPlan, routines, onSaveDay }: WeeklyPlanner
           {/* Rest day toggle */}
           <button
             type="button"
+            aria-pressed={isRestDay}
             onClick={() => setIsRestDay((prev) => !prev)}
             className={[
               'w-full min-h-[48px] px-4 py-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors',
@@ -171,6 +172,7 @@ export function WeeklyPlanner({ weeklyPlan, routines, onSaveDay }: WeeklyPlanner
                 <div className="rounded-xl border border-hairline divide-y divide-hairline overflow-hidden">
                   <button
                     type="button"
+                    aria-pressed={selectedRoutineId === null}
                     onClick={() => setSelectedRoutineId(null)}
                     className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-subtle/50"
                   >
@@ -185,6 +187,7 @@ export function WeeklyPlanner({ weeklyPlan, routines, onSaveDay }: WeeklyPlanner
                       <button
                         key={routine.id}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => setSelectedRoutineId(routine.id)}
                         className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-subtle/50"
                       >

@@ -16,10 +16,19 @@ export function Input({
   numeric = false,
   id,
   className = '',
+  'aria-describedby': ariaDescribedBy,
   ...props
 }: InputProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const errorId = `${inputId}-error`;
+  const hintId = `${inputId}-hint`;
+  const describedByIds = [
+    ariaDescribedBy,
+    error ? errorId : hint ? hintId : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div className="w-full space-y-1">
@@ -48,6 +57,7 @@ export function Input({
             .filter(Boolean)
             .join(' ')}
           aria-invalid={error ? 'true' : undefined}
+          aria-describedby={describedByIds || undefined}
           {...props}
         />
         {unit && (
@@ -57,11 +67,15 @@ export function Input({
         )}
       </div>
       {error && (
-        <p className="text-xs text-danger" role="alert">
+        <p id={errorId} className="text-xs text-danger" role="alert">
           {error}
         </p>
       )}
-      {!error && hint && <p className="text-xs text-stone">{hint}</p>}
+      {!error && hint && (
+        <p id={hintId} className="text-xs text-stone">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

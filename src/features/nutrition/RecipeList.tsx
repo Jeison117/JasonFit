@@ -101,6 +101,8 @@ export function RecipeList({
                     <img
                       src={recipe.image_url}
                       alt={recipe.name}
+                      width={48}
+                      height={48}
                       loading="lazy"
                       decoding="async"
                       className="h-12 w-12 shrink-0 rounded-lg object-cover border border-hairline"

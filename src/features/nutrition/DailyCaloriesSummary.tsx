@@ -63,6 +63,7 @@ export function DailyCaloriesSummary({
           max={caloriesGoal}
           tone={isOver ? 'danger' : 'terracotta'}
           size="md"
+          ariaLabel="Calorías del día"
         />
       </div>
 
@@ -77,6 +78,7 @@ export function DailyCaloriesSummary({
             max={proteinGoal}
             tone="protein"
             size="sm"
+            ariaLabel="Proteína diaria"
           />
         </div>
         <div className="min-w-0 space-y-1.5">
@@ -89,6 +91,7 @@ export function DailyCaloriesSummary({
             max={carbsGoal}
             tone="carbs"
             size="sm"
+            ariaLabel="Carbohidratos diarios"
           />
         </div>
         <div className="min-w-0 space-y-1.5">
@@ -101,6 +104,7 @@ export function DailyCaloriesSummary({
             max={fatGoal}
             tone="fat"
             size="sm"
+            ariaLabel="Grasas diarias"
           />
         </div>
       </div>

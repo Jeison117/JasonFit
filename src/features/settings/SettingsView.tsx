@@ -203,8 +203,12 @@ export function SettingsView({
         </Button>
 
         {savedToast && (
-          <div className="flex items-center justify-center gap-1.5 text-sm font-medium text-success">
-            <Check className="h-4 w-4" strokeWidth={2} />
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-center gap-1.5 text-sm font-medium text-success"
+          >
+            <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             <span>Objetivos actualizados</span>
           </div>
         )}

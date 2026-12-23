@@ -11,6 +11,7 @@ import {
 import type { AppTab } from '../../components/layout/AppShell';
 import { Button, ProgressBar } from '../../components/ui';
 import { getDayOfWeekIndex, toLocalDateString } from '../../hooks/useTraining';
+import { getSafeHttpUrl } from '../../lib/url';
 import type {
   FoodLog,
   Routine,
@@ -59,6 +60,7 @@ export function DashboardView({
   const todayRoutine = todayPlan?.routine_id
     ? routines.find((r) => r.id === todayPlan.routine_id) ?? null
     : null;
+  const safeTodayRoutineVideoUrl = getSafeHttpUrl(todayRoutine?.video_url);
   const todayWorkoutLog = workoutLogs.find((log) => log.log_date === todayIso);
 
   const calGoal = settings?.daily_calories_goal ?? 2200;
@@ -81,6 +83,7 @@ export function DashboardView({
 
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Resumen de hoy</h1>
       {/* Streak & compact GitHub-style current month grid */}
       <section className="rounded-card border border-hairline bg-surface px-4 py-4">
         <div className="flex items-center justify-between gap-4">
@@ -214,9 +217,9 @@ export function DashboardView({
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  {todayRoutine.video_url ? (
+                  {safeTodayRoutineVideoUrl ? (
                     <a
-                      href={todayRoutine.video_url}
+                      href={safeTodayRoutineVideoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
@@ -226,11 +229,11 @@ export function DashboardView({
                     </a>
                   ) : null}
                   <Button
-                    variant={todayRoutine.video_url ? 'secondary' : 'accent'}
-                    fullWidth={!todayRoutine.video_url}
+                    variant={safeTodayRoutineVideoUrl ? 'secondary' : 'accent'}
+                    fullWidth={!safeTodayRoutineVideoUrl}
                     onClick={() => onStartWorkoutLog(todayRoutine)}
                   >
-                    {todayRoutine.video_url ? 'Registrar' : 'Iniciar entreno'}
+                    {safeTodayRoutineVideoUrl ? 'Registrar' : 'Iniciar entreno'}
                   </Button>
                 </div>
               )}
@@ -308,6 +311,7 @@ export function DashboardView({
             value={totals.calories}
             max={calGoal}
             tone={isOverCalories ? 'danger' : 'terracotta'}
+            ariaLabel="Calorías diarias"
           />
 
           <div className="grid grid-cols-3 gap-3 pt-1">
@@ -345,6 +349,7 @@ export function DashboardView({
                   max={macro.max}
                   tone={macro.tone}
                   size="sm"
+                  ariaLabel={macro.label}
                 />
               </div>
             ))}

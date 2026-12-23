@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Clock, Dumbbell, ExternalLink, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { Button, EmptyState } from '../../components/ui';
+import { getSafeHttpUrl } from '../../lib/url';
 import type { Routine } from '../../types/database';
 
 export interface RoutineListProps {
@@ -72,6 +73,7 @@ export function RoutineList({
       <div className="rounded-card bg-surface border border-hairline divide-y divide-hairline overflow-hidden">
         {routines.map((routine) => {
           const isConfirming = confirmDeleteId === routine.id;
+          const safeVideoUrl = getSafeHttpUrl(routine.video_url);
           const exerciseCount = routine.exercises.length;
           const totalSets = routine.exercises.reduce(
             (sum, ex) => sum + Math.max(1, ex.sets || 1),
@@ -105,9 +107,9 @@ export function RoutineList({
                         {totalSets} {totalSets === 1 ? 'serie' : 'series'}
                       </span>
                     )}
-                    {routine.video_url && (
+                    {safeVideoUrl && (
                       <a
-                        href={routine.video_url}
+                        href={safeVideoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-terracotta hover:underline font-medium"

@@ -24,6 +24,7 @@ import {
   speakVoiceCue,
   stopVoicePlayback,
 } from '../../lib/tts';
+import { getSafeHttpUrl } from '../../lib/url';
 import type {
   CompletedExerciseItem,
   ExerciseItem,
@@ -708,7 +709,7 @@ export function GuidedWorkoutModal({
         aria-label="Resumen de entrenamiento"
         className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col"
       >
-        <header className="px-4 py-3 border-b border-hairline bg-surface flex items-center justify-between gap-2">
+        <header className="px-4 py-3 pt-safe border-b border-hairline bg-surface flex items-center justify-between gap-2">
           <div className="min-w-[44px]" />
           <div className="min-w-0 text-center">
             <p className="truncate text-sm font-semibold text-ink">
@@ -732,7 +733,13 @@ export function GuidedWorkoutModal({
           </button>
         </header>
 
-        <ProgressBar value={100} max={100} tone="terracotta" size="sm" />
+        <ProgressBar
+          value={100}
+          max={100}
+          tone="terracotta"
+          size="sm"
+          ariaLabel="Progreso de la rutina"
+        />
 
         <main className="flex-1 overflow-y-auto px-4 py-8 flex flex-col items-center justify-center text-center gap-6">
           <div className="space-y-3">
@@ -815,6 +822,7 @@ export function GuidedWorkoutModal({
   // Active workout view
   const activeSession = session!;
   const currentExercise = activeSession.exercises[activeSession.exerciseIndex];
+  const safeExerciseVideoUrl = getSafeHttpUrl(currentExercise.video_url);
   const totalSetsForExercise = Math.max(1, currentExercise.sets || 1);
   const exerciseDurationSec = getExerciseDurationSeconds(currentExercise);
   const isLastStep =
@@ -914,7 +922,7 @@ export function GuidedWorkoutModal({
       className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col"
     >
       {/* Header */}
-      <header className="px-4 py-3 border-b border-hairline bg-surface flex items-center justify-between gap-2">
+      <header className="px-4 py-3 pt-safe border-b border-hairline bg-surface flex items-center justify-between gap-2">
         <button
           type="button"
           aria-label="Salir del entrenamiento"
@@ -953,6 +961,7 @@ export function GuidedWorkoutModal({
         max={Math.max(1, totalSetsInRoutine)}
         tone="terracotta"
         size="sm"
+        ariaLabel="Progreso de la rutina"
       />
 
       {!muted && !audioUnlocked && (
@@ -1014,6 +1023,7 @@ export function GuidedWorkoutModal({
               value={remainingSec}
               max={Math.max(1, activeSession.phaseDurationSeconds)}
               tone="terracotta"
+              ariaLabel="Tiempo de preparación restante"
             />
 
             <div className="rounded-card border border-hairline bg-surface p-4 text-left space-y-1">
@@ -1062,6 +1072,7 @@ export function GuidedWorkoutModal({
                   value={remainingSec}
                   max={Math.max(1, activeSession.phaseDurationSeconds)}
                   tone="terracotta"
+                  ariaLabel="Tiempo de ejercicio restante"
                 />
               </div>
 
@@ -1071,9 +1082,9 @@ export function GuidedWorkoutModal({
                 </p>
               )}
 
-              {currentExercise.video_url && (
+              {safeExerciseVideoUrl && (
                 <a
-                  href={currentExercise.video_url}
+                  href={safeExerciseVideoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="min-h-[44px] self-start px-3 inline-flex items-center gap-2 rounded-xl border border-hairline bg-surface text-sm font-medium text-terracotta hover:bg-subtle transition-colors"
@@ -1109,9 +1120,9 @@ export function GuidedWorkoutModal({
                 </p>
               )}
 
-              {currentExercise.video_url && (
+              {safeExerciseVideoUrl && (
                 <a
-                  href={currentExercise.video_url}
+                  href={safeExerciseVideoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="min-h-[44px] self-start px-3 inline-flex items-center gap-2 rounded-xl border border-hairline bg-surface text-sm font-medium text-terracotta hover:bg-subtle transition-colors"
@@ -1144,6 +1155,7 @@ export function GuidedWorkoutModal({
               value={remainingSec}
               max={Math.max(1, activeSession.phaseDurationSeconds)}
               tone="terracotta"
+              ariaLabel="Tiempo de descanso restante"
             />
 
             <div className="rounded-card border border-hairline bg-surface p-4 text-left space-y-1">

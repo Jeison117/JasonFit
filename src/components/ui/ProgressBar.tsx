@@ -13,6 +13,7 @@ export interface ProgressBarProps {
   tone?: ProgressTone;
   size?: 'sm' | 'md';
   label?: string;
+  ariaLabel?: string;
   valueLabel?: string;
   className?: string;
 }
@@ -33,6 +34,7 @@ export function ProgressBar({
   tone = 'terracotta',
   size = 'md',
   label,
+  ariaLabel,
   valueLabel,
   className = '',
 }: ProgressBarProps) {
@@ -56,7 +58,7 @@ export function ProgressBar({
         aria-valuenow={Math.round(value)}
         aria-valuemin={0}
         aria-valuemax={Math.round(safeMax)}
-        aria-label={label}
+        aria-label={ariaLabel ?? label}
         className={[
           'w-full overflow-hidden rounded-full bg-hairline',
           size === 'sm' ? 'h-1.5' : 'h-2',
@@ -64,7 +66,7 @@ export function ProgressBar({
       >
         <div
           className={[
-            'h-full rounded-full transition-all duration-300 ease-out',
+            'h-full rounded-full transition-all duration-300 ease-out motion-reduce:transition-none',
             toneClasses[tone],
           ].join(' ')}
           style={{ width: `${percentage}%` }}

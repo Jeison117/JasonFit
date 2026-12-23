@@ -226,6 +226,7 @@ export function QuickAddFoodSheet({
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setMealType(opt.value)}
                   className={[
                     'min-h-[44px] rounded-xl border px-2 text-xs font-medium transition-colors',
@@ -294,6 +295,7 @@ export function QuickAddFoodSheet({
                     <button
                       key={item.id}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedIngredientId(item.id)}
                       className={[
                         'w-full min-h-[48px] flex items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors',
@@ -375,6 +377,7 @@ export function QuickAddFoodSheet({
                     <button
                       key={rec.id}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedRecipeId(rec.id)}
                       className={[
                         'w-full min-h-[48px] flex items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors',

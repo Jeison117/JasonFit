@@ -382,7 +382,7 @@ export function RecipeBuilderSheet({
                       onChange={(e) =>
                         handleQuantityChange(row.ingredient_id, e.target.value)
                       }
-                      className="w-20 min-h-[44px] rounded-xl border border-hairline bg-surface px-2.5 text-center font-mono tabular-nums text-sm text-ink focus:border-ink focus:outline-none"
+                      className="w-20 min-h-[44px] rounded-xl border border-hairline bg-surface px-2.5 text-center font-mono tabular-nums text-base text-ink focus:border-ink focus:outline-none"
                     />
 
                     <button

@@ -104,6 +104,8 @@ export function PhotoUpload({
               <img
                 src={previewUrl}
                 alt={label}
+                width={48}
+                height={48}
                 loading="lazy"
                 decoding="async"
                 className="h-full w-full object-cover"
@@ -169,6 +171,8 @@ export function PhotoUpload({
           <img
             src={previewUrl}
             alt={label}
+            width={400}
+            height={176}
             loading="lazy"
             decoding="async"
             className="h-44 w-full object-cover"

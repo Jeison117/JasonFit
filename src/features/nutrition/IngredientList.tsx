@@ -84,6 +84,8 @@ export function IngredientList({
                     <img
                       src={item.image_url}
                       alt={item.name}
+                      width={48}
+                      height={48}
                       loading="lazy"
                       decoding="async"
                       className="h-12 w-12 shrink-0 rounded-lg object-cover border border-hairline"

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { Button, Input, Sheet } from '../../components/ui';
 import type { RoutineInput } from '../../hooks/useTraining';
+import { isValidHttpUrl } from '../../lib/url';
 import type { ExerciseItem, Routine } from '../../types/database';
 
 export interface RoutineFormSheetProps {
@@ -19,15 +20,6 @@ interface DraftExercise {
   restSeconds: string;
   reps: string;
   videoUrl: string;
-}
-
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
 }
 
 function buildInitialDraft(initialRoutine: Routine | null): {

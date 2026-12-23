@@ -15,6 +15,11 @@
     --accent-protein: #4E8CC2;
     --accent-carbs: #DCA048;
     --accent-fat: #9A7EC2;
+    --scrollbar-thumb: #6E6E78;
+    --scrollbar-thumb-hover: #858590;
+    --scrollbar-track: #0B0B0C;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: auto;
   }
 
   html {
@@ -46,20 +51,22 @@
     outline-offset: 2px;
   }
 
-  /* Subtle dark scrollbar */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: #2E2E35;
-    border-radius: 9999px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #42424C;
+  /* Subtle dark scrollbar fallback for browsers without scrollbar-color */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--scrollbar-thumb-hover);
+    }
   }
 }
 
@@ -81,11 +88,32 @@
   }
 
   .animate-fade-in {
-    animation: jasonfit-fade-in 160ms ease-out;
+    opacity: 1;
   }
 
   .animate-sheet-up {
-    animation: jasonfit-sheet-up 200ms cubic-bezier(0.32, 0.72, 0, 1);
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .animate-fade-in {
+      animation: jasonfit-fade-in 160ms ease-out;
+    }
+
+    .animate-sheet-up {
+      animation: jasonfit-sheet-up 200ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-spin {
+      animation-duration: 3s;
+    }
+
+    .animate-pulse {
+      animation: none;
+    }
   }
 }
 
