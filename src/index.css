@@ -51,6 +51,15 @@
     outline-offset: 2px;
   }
 
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
   /* Subtle dark scrollbar fallback for browsers without scrollbar-color */
   @supports not (scrollbar-color: auto) {
     ::-webkit-scrollbar {

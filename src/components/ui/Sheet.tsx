@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 export interface SheetProps {
@@ -18,41 +18,42 @@ export function Sheet({
   children,
   footer,
 }: SheetProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (open && !dialog.open) {
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
+    return () => {
+      if (dialog.open) {
+        dialog.close();
       }
     };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) {
+          onClose();
+        }
+      }}
+      className="m-0 p-0 border-0 max-w-none max-h-none w-full h-full bg-transparent backdrop:bg-black/65 backdrop:backdrop-blur-[2px] open:flex items-end justify-center"
     >
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/65 backdrop-blur-[2px] animate-fade-in"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
       {/* Sheet container */}
       <div className="relative z-10 w-full max-w-md bg-surface rounded-t-sheet shadow-sheet flex flex-col max-h-[92dvh] pb-safe animate-sheet-up">
         {/* Drag indicator */}
@@ -90,6 +91,6 @@ export function Sheet({
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

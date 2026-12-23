@@ -153,6 +153,14 @@ export function ComplianceCalendar({
               cell.dateStr >= trackingStartDate &&
               cell.dateStr < todayStr;
 
+            const statusLabel = isCompleted
+              ? 'Entrenado'
+              : isRest
+                ? 'Descanso'
+                : isPastMissed
+                  ? 'Falta'
+                  : 'Pendiente';
+
             return (
               <div
                 key={cell.dateStr}
@@ -161,9 +169,9 @@ export function ComplianceCalendar({
                   isCompleted
                     ? 'bg-[#39D353] text-[#052E16] font-semibold'
                     : isRest
-                      ? 'bg-[#050506] border border-[#242429] text-stone'
+                      ? 'bg-[#050506] border border-dotted border-[#4A4A52] text-stone'
                       : isPastMissed
-                        ? 'bg-[#EF4444]/15 border border-[#EF4444]/50 text-[#FCA5A5]'
+                        ? 'bg-[#EF4444]/15 border border-dashed border-[#EF4444]/70 text-[#FCA5A5]'
                         : 'bg-surface text-ink',
                   isToday && !isCompleted ? 'ring-1 ring-ink font-semibold' : '',
                 ]
@@ -171,11 +179,24 @@ export function ComplianceCalendar({
                   .join(' ')}
               >
                 <span>{cell.day}</span>
-                {!isCompleted && isPlannedWorkout && !isPastMissed && (
+                <span className="sr-only"> — {statusLabel}</span>
+                {isCompleted ? (
                   <span
-                    className="w-1 h-1 rounded-full bg-terracotta mt-0.5"
+                    className="w-2.5 h-[2px] rounded-full bg-[#052E16]/75 mt-0.5"
                     aria-hidden="true"
                   />
+                ) : isPastMissed ? (
+                  <span
+                    className="w-2 h-[1.5px] rounded-full bg-[#FCA5A5] mt-0.5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  isPlannedWorkout && (
+                    <span
+                      className="w-1 h-1 rounded-full bg-terracotta mt-0.5"
+                      aria-hidden="true"
+                    />
+                  )
                 )}
               </div>
             );
@@ -185,15 +206,26 @@ export function ComplianceCalendar({
         {/* Legend */}
         <div className="pt-2 border-t border-hairline flex flex-wrap items-center gap-4 text-xs text-stone">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#39D353]" aria-hidden="true" />
+            <span
+              className="w-2.5 h-2.5 rounded-sm bg-[#39D353] inline-flex items-end justify-center pb-[2px]"
+              aria-hidden="true"
+            >
+              <span className="w-1.5 h-[1.5px] rounded-full bg-[#052E16]/80" />
+            </span>
             Entrenado
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444]/50" aria-hidden="true" />
+            <span
+              className="w-2.5 h-2.5 rounded-sm bg-[#EF4444]/20 border border-dashed border-[#EF4444]/80"
+              aria-hidden="true"
+            />
             Falta
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#050506] border border-[#242429]" aria-hidden="true" />
+            <span
+              className="w-2.5 h-2.5 rounded-sm bg-[#050506] border border-dotted border-[#4A4A52]"
+              aria-hidden="true"
+            />
             Descanso
           </span>
         </div>

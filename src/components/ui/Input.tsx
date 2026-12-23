@@ -48,7 +48,7 @@ export function Input({
             'border transition-colors duration-150 placeholder:text-stone/70',
             error
               ? 'border-danger focus:border-danger'
-              : 'border-hairline focus:border-ink',
+              : 'border-[#62626C] focus:border-ink',
             'focus:outline-none disabled:bg-subtle disabled:text-stone disabled:cursor-not-allowed',
             numeric ? 'font-mono tabular-nums' : 'font-sans',
             unit ? (unit.length <= 2 ? 'pr-8' : 'pr-12') : '',

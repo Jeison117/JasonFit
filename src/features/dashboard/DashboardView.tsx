@@ -222,7 +222,7 @@ export function DashboardView({
                       href={safeTodayRoutineVideoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
+                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-terracotta text-[#0B0B0C] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all"
                     >
                       <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                       <span>Ir al entrenamiento</span>
@@ -277,7 +277,7 @@ export function DashboardView({
               type="button"
               aria-label="Registrar comida"
               onClick={onQuickAddFood}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-terracotta text-white hover:opacity-90 active:scale-[0.96] transition-all"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-terracotta text-[#0B0B0C] hover:opacity-90 active:scale-[0.96] transition-all"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
             </button>

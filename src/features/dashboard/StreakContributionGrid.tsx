@@ -186,7 +186,7 @@ export function StreakContributionGrid({
                   return (
                     <div
                       key={cell.dateStr}
-                      title={`${cell.day} ${SHORT_MONTHS_ES[currentMonth]} · ${STATUS_LABEL[cell.status]}`}
+                      role="img"
                       aria-label={`${cell.day} ${SHORT_MONTHS_ES[currentMonth]}: ${STATUS_LABEL[cell.status]}`}
                       className={`w-[13px] h-[13px] rounded-[3px] border ${cellClasses}`}
                     />

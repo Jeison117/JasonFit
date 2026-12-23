@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { BookOpen, Flame, Search, Utensils } from 'lucide-react';
 import { Button, Input, Sheet, Tabs } from '../../components/ui';
 import type { QuickFoodInput } from '../../hooks/useNutrition';
@@ -47,6 +47,8 @@ export function QuickAddFoodSheet({
   onLogQuick,
   saving = false,
 }: QuickAddFoodSheetProps) {
+  const ingredientSearchId = useId();
+  const recipeSearchId = useId();
   const [mode, setMode] = useState<EntryType>(initialMode);
   const [mealType, setMealType] = useState<MealType>(defaultMealType);
   const [search, setSearch] = useState('');
@@ -270,18 +272,26 @@ export function QuickAddFoodSheet({
 
         {mode === 'ingredient' && (
           <div className="space-y-3">
-            <div className="relative">
+            <search className="relative block">
+              <label htmlFor={ingredientSearchId} className="sr-only">
+                Buscar ingredientes
+              </label>
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone"
                 strokeWidth={1.75}
+                aria-hidden="true"
               />
               <Input
+                id={ingredientSearchId}
+                type="search"
+                enterKeyHint="search"
+                autoCorrect="off"
                 placeholder="Buscar ingrediente…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10"
+                className="pl-10 border-[#62626C]"
               />
-            </div>
+            </search>
 
             {filteredIngredients.length === 0 ? (
               <p className="rounded-card border border-hairline bg-subtle/50 px-4 py-4 text-center text-sm text-stone">
@@ -349,18 +359,26 @@ export function QuickAddFoodSheet({
 
         {mode === 'recipe' && (
           <div className="space-y-3">
-            <div className="relative">
+            <search className="relative block">
+              <label htmlFor={recipeSearchId} className="sr-only">
+                Buscar recetas
+              </label>
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone"
                 strokeWidth={1.75}
+                aria-hidden="true"
               />
               <Input
+                id={recipeSearchId}
+                type="search"
+                enterKeyHint="search"
+                autoCorrect="off"
                 placeholder="Buscar receta…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10"
+                className="pl-10 border-[#62626C]"
               />
-            </div>
+            </search>
 
             {filteredRecipes.length === 0 ? (
               <p className="rounded-card border border-hairline bg-subtle/50 px-4 py-4 text-center text-sm text-stone">

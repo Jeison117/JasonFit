@@ -253,11 +253,31 @@ export function GuidedWorkoutModal({
   );
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const phaseEndFiredForRef = useRef<number | null>(null);
   const lastCountdownKeyRef = useRef<string | null>(null);
   const completionTriggeredRef = useRef(false);
   const lastSpokenPhaseKeyRef = useRef<string | null>(null);
   const completionSpokenRef = useRef(false);
+
+  const isOpen = Boolean(session || summary);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
+    }
+
+    return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
+    };
+  }, [isOpen]);
 
   const getAudioContext = useCallback((): AudioContext | null => {
     return getSharedAudioContext();
@@ -703,12 +723,20 @@ export function GuidedWorkoutModal({
   // Summary view
   if (isSummaryView) {
     return (
-      <div
-        role="dialog"
-        aria-modal="true"
+      <dialog
+        ref={dialogRef}
         aria-label="Resumen de entrenamiento"
-        className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col"
+        onCancel={(e) => {
+          e.preventDefault();
+          if (saveStatus !== 'saving') {
+            handleCloseDone();
+          }
+        }}
+        className="m-0 p-0 max-w-none max-h-none w-full h-full bg-canvas text-ink open:flex flex-col border-0"
       >
+        <div className="sr-only" role="status" aria-live="polite">
+          Rutina completada
+        </div>
         <header className="px-4 py-3 pt-safe border-b border-hairline bg-surface flex items-center justify-between gap-2">
           <div className="min-w-[44px]" />
           <div className="min-w-0 text-center">
@@ -741,7 +769,7 @@ export function GuidedWorkoutModal({
           ariaLabel="Progreso de la rutina"
         />
 
-        <main className="flex-1 overflow-y-auto px-4 py-8 flex flex-col items-center justify-center text-center gap-6">
+        <div className="flex-1 overflow-y-auto px-4 py-8 flex flex-col items-center justify-center text-center gap-6">
           <div className="space-y-3">
             <CheckCircle2
               className="h-12 w-12 text-success mx-auto"
@@ -802,7 +830,7 @@ export function GuidedWorkoutModal({
               </div>
             )}
           </div>
-        </main>
+        </div>
 
         <footer className="p-4 border-t border-hairline bg-surface pb-safe">
           <Button
@@ -815,7 +843,7 @@ export function GuidedWorkoutModal({
             Listo
           </Button>
         </footer>
-      </div>
+      </dialog>
     );
   }
 
@@ -913,14 +941,26 @@ export function GuidedWorkoutModal({
       : 'Completar ejercicio';
 
   const timedPrimaryLabel = isLastStep ? 'Finalizar' : 'Completar';
+  const liveAnnouncement =
+    activeSession.phase === 'prep'
+      ? `Prepárate. ${currentExercise.name}`
+      : activeSession.phase === 'rest'
+        ? `Descanso. Siguiente: ${currentExercise.name}`
+        : currentExercise.name;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label={`Entrenamiento guiado: ${activeSession.routineName}`}
-      className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col"
+      onCancel={(e) => {
+        e.preventDefault();
+        setConfirmDiscard(true);
+      }}
+      className="m-0 p-0 max-w-none max-h-none w-full h-full bg-canvas text-ink open:flex flex-col border-0"
     >
+      <div className="sr-only" role="status" aria-live="polite">
+        {liveAnnouncement}
+      </div>
       {/* Header */}
       <header className="px-4 py-3 pt-safe border-b border-hairline bg-surface flex items-center justify-between gap-2">
         <button
@@ -982,7 +1022,7 @@ export function GuidedWorkoutModal({
       )}
 
       {/* Body */}
-      <main className="flex-1 overflow-y-auto px-4 py-6 flex flex-col">
+      <div className="flex-1 overflow-y-auto px-4 py-6 flex flex-col">
         {confirmDiscard && (
           <div className="mb-6 rounded-card border border-danger/40 bg-surface p-4 space-y-3">
             <p className="text-sm font-medium text-ink">
@@ -1173,7 +1213,7 @@ export function GuidedWorkoutModal({
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Fixed Footer */}
       <footer className="p-4 border-t border-hairline bg-surface pb-safe">
@@ -1276,6 +1316,6 @@ export function GuidedWorkoutModal({
           </div>
         )}
       </footer>
-    </div>
+    </dialog>
   );
 }
