@@ -1,27 +1,56 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { AppShell, type AppTab } from './components/layout/AppShell';
 import { DashboardView } from './features/dashboard/DashboardView';
-import {
-  NutritionView,
-  QuickAddFoodSheet,
-  useNutrition,
-} from './features/nutrition';
 import { getSuggestedMealType } from './features/nutrition/constants';
-import { SettingsView } from './features/settings/SettingsView';
 import {
-  GuidedWorkoutModal,
-  TrainingView,
-  WorkoutLoggerSheet,
   clearActiveWorkoutSession,
   createActiveWorkoutSession,
   loadActiveWorkoutSession,
   saveActiveWorkoutSession,
-  useTraining,
   type ActiveWorkoutSession,
-} from './features/training';
+} from './features/training/guidedWorkoutSession';
+import { useNutrition } from './hooks/useNutrition';
 import { useSettings } from './hooks/useSettings';
+import { useTraining } from './hooks/useTraining';
 import { unlockIosAudio } from './lib/audio';
 import type { Routine } from './types/database';
+
+const TrainingView = lazy(() =>
+  import('./features/training/TrainingView').then((m) => ({
+    default: m.TrainingView,
+  }))
+);
+const NutritionView = lazy(() =>
+  import('./features/nutrition/NutritionView').then((m) => ({
+    default: m.NutritionView,
+  }))
+);
+const SettingsView = lazy(() =>
+  import('./features/settings/SettingsView').then((m) => ({
+    default: m.SettingsView,
+  }))
+);
+const QuickAddFoodSheet = lazy(() =>
+  import('./features/nutrition/QuickAddFoodSheet').then((m) => ({
+    default: m.QuickAddFoodSheet,
+  }))
+);
+const WorkoutLoggerSheet = lazy(() =>
+  import('./features/training/WorkoutLoggerSheet').then((m) => ({
+    default: m.WorkoutLoggerSheet,
+  }))
+);
+const GuidedWorkoutModal = lazy(() =>
+  import('./features/training/GuidedWorkoutModal').then((m) => ({
+    default: m.GuidedWorkoutModal,
+  }))
+);
+
+const viewFallback = (
+  <div className="py-12 text-center text-sm text-stone" role="status">
+    Cargando…
+  </div>
+);
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('hoy');
@@ -91,61 +120,79 @@ export function App() {
             onStartGuidedWorkout={handleStartGuidedWorkout}
           />
 
-          <QuickAddFoodSheet
-            open={quickAddOpen}
-            onClose={() => setQuickAddOpen(false)}
-            defaultMealType={getSuggestedMealType()}
-            initialMode={nutrition.ingredients.length > 0 ? 'ingredient' : 'quick'}
-            ingredients={nutrition.ingredients}
-            recipes={nutrition.recipes}
-            onLogIngredient={nutrition.logIngredient}
-            onLogRecipe={nutrition.logRecipe}
-            onLogQuick={nutrition.logQuickEntry}
-            saving={nutrition.saving}
-          />
+          {quickAddOpen && (
+            <Suspense fallback={null}>
+              <QuickAddFoodSheet
+                open={quickAddOpen}
+                onClose={() => setQuickAddOpen(false)}
+                defaultMealType={getSuggestedMealType()}
+                initialMode={nutrition.ingredients.length > 0 ? 'ingredient' : 'quick'}
+                ingredients={nutrition.ingredients}
+                recipes={nutrition.recipes}
+                onLogIngredient={nutrition.logIngredient}
+                onLogRecipe={nutrition.logRecipe}
+                onLogQuick={nutrition.logQuickEntry}
+                saving={nutrition.saving}
+              />
+            </Suspense>
+          )}
 
-          <WorkoutLoggerSheet
-            open={homeLoggerOpen}
-            onClose={() => setHomeLoggerOpen(false)}
-            routines={training.routines}
-            initialRoutine={homeLoggerRoutine}
-            onSave={async (input) => {
-              await training.logWorkout(input);
-            }}
-          />
+          {homeLoggerOpen && (
+            <Suspense fallback={null}>
+              <WorkoutLoggerSheet
+                open={homeLoggerOpen}
+                onClose={() => setHomeLoggerOpen(false)}
+                routines={training.routines}
+                initialRoutine={homeLoggerRoutine}
+                onSave={async (input) => {
+                  await training.logWorkout(input);
+                }}
+              />
+            </Suspense>
+          )}
         </>
       )}
 
       {activeTab === 'entreno' && (
-        <TrainingView
-          training={training}
-          onStartGuidedWorkout={handleStartGuidedWorkout}
-        />
+        <Suspense fallback={viewFallback}>
+          <TrainingView
+            training={training}
+            onStartGuidedWorkout={handleStartGuidedWorkout}
+          />
+        </Suspense>
       )}
 
       {activeTab === 'nutricion' && (
-        <NutritionView settings={settings} nutrition={nutrition} />
+        <Suspense fallback={viewFallback}>
+          <NutritionView settings={settings} nutrition={nutrition} />
+        </Suspense>
       )}
 
       {activeTab === 'ajustes' && (
-        <SettingsView
-          settings={settings}
-          loading={settingsLoading}
-          saving={settingsSaving}
-          error={settingsError}
-          onSave={updateSettings}
-        />
+        <Suspense fallback={viewFallback}>
+          <SettingsView
+            settings={settings}
+            loading={settingsLoading}
+            saving={settingsSaving}
+            error={settingsError}
+            onSave={updateSettings}
+          />
+        </Suspense>
       )}
 
-      <GuidedWorkoutModal
-        session={activeGuidedSession}
-        onUpdateSession={handleUpdateGuidedSession}
-        onDiscardSession={handleDiscardGuidedSession}
-        onFinishWorkout={async (input) => {
-          await training.logWorkout(input);
-        }}
-        onCloseCompleted={handleCloseCompletedGuided}
-      />
+      {activeGuidedSession && (
+        <Suspense fallback={null}>
+          <GuidedWorkoutModal
+            session={activeGuidedSession}
+            onUpdateSession={handleUpdateGuidedSession}
+            onDiscardSession={handleDiscardGuidedSession}
+            onFinishWorkout={async (input) => {
+              await training.logWorkout(input);
+            }}
+            onCloseCompleted={handleCloseCompletedGuided}
+          />
+        </Suspense>
+      )}
     </AppShell>
   );
 }

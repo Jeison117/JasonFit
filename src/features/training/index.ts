@@ -3,14 +3,15 @@ export type { TrainingViewProps } from './TrainingView';
 
 export { WorkoutLoggerSheet } from './WorkoutLoggerSheet';
 
+export { GuidedWorkoutModal } from './GuidedWorkoutModal';
+
 export {
-  GuidedWorkoutModal,
   loadActiveWorkoutSession,
   saveActiveWorkoutSession,
   clearActiveWorkoutSession,
   createActiveWorkoutSession,
-} from './GuidedWorkoutModal';
-export type { ActiveWorkoutSession } from './GuidedWorkoutModal';
+} from './guidedWorkoutSession';
+export type { ActiveWorkoutSession } from './guidedWorkoutSession';
 
 export {
   useTraining,
